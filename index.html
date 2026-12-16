@@ -6,7 +6,13 @@
 <title>物理每日 8 題</title>
 <meta name="claude:search" content="普通物理的每日 8 題選擇題小測驗。每天從已學完的章節出 8 題，數字每天不同，答完立刻看分步解析，答錯的觀念會再出現，直到連續答對兩次。下方有各章答對率、每日成績和可標記紅黃綠燈的重點卡。黃底黑字的教科書風格，類似每日練習、錯題本、flashcards。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="每日8題">
+<meta name="theme-color" content="#ffd21f">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#16150f);--ink:light-dark(#15140f,#f6f3e6);--mute:light-dark(#5d5a4c,#b5b09a);--line:light-dark(#15140f,#5a563f);--soft:light-dark(#f4f2e8,#24221a);--hero:light-dark(#ffd21f,#2b2709);--gs:light-dark(#0b49c9,#7fb0ff);--r:#d3202f;--y:#f0a800;--g:#1c8a4c}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -72,7 +78,7 @@ button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg);bord
 <p class="note">章節內容依一般普通物理課本整理，請和講義核對。作答紀錄只存在這台裝置的瀏覽器裡。</p>
 </div></main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="vendor/katex/katex.min.js"></script>
 <script src="core.js"></script>
 <!-- 章節：每份講義一個檔案，依順序排在這裡 -->
 <script src="ch/c15.js"></script>
@@ -80,5 +86,6 @@ button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg);bord
 <script src="ch/c17.js"></script>
 <script src="ch/c19.js"></script>
 <script src="app.js"></script>
+<script>/* 加入主畫面後可離線使用（在 claude.ai 預覽裡不會啟用） */try{if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}</script>
 </body>
 </html>
