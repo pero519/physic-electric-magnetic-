@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>高斯定律快速複習</title>
+<meta name="claude:search" content="普通物理高斯定律的章節快速複習頁。上方可切換帶電球、導體球、長直線與平面，拖動高斯面半徑看電場變化；下方是先想再翻開的重點卡，可標記紅黃綠燈，也有十分鐘混合抽考，以及每天換數字的 8 題選擇題小測驗，答錯的觀念會再出現。黃底黑字的教科書風格，類似 flashcards、抽認卡。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16150f);--ink:light-dark(#15140f,#f6f3e6);--mute:light-dark(#5d5a4c,#b5b09a);--line:light-dark(#15140f,#5a563f);--soft:light-dark(#f4f2e8,#24221a);--hero:light-dark(#ffd21f,#2b2709);--plus:light-dark(#d3202f,#ff6b6b);--gs:light-dark(#0b49c9,#7fb0ff);--r:#d3202f;--y:#f0a800;--g:#1c8a4c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.band{padding:24px max(5vw,16px)}.in{max-width:1080px;margin:auto}
+h1{font-size:clamp(34px,7vw,52px);line-height:1.05;font-weight:900;margin:0}h2{font-size:24px;line-height:1.2;font-weight:900;margin:0}p{margin:0}
+button{font-family:inherit;font-size:16px;font-weight:500;line-height:1.2;color:inherit;background:none;border:2px solid var(--line);border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--gs);outline-offset:2px}[hidden]{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:8px}.katex{font-size:1.08em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{background:var(--hero)}.lead{margin:8px 0 18px;max-width:40em}
+.sim{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 28px;margin:4px 0 14px;align-items:center}
+.sim svg{width:100%;height:auto;display:block}.sim text{fill:var(--ink);font-size:13px;font-family:inherit}
+.ctl{display:grid;margin-top:16px}.ctl label{font-weight:700}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--gs)}
+.out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 28px;border-top:2px solid var(--line);padding-top:12px}
+.out b{display:block;font-size:14px;font-weight:500}.out span{font-size:19px;font-weight:700}
+.out p{grid-column:1/-1}
+.kinds button{flex:1 1 auto}
+@media(max-width:620px){.sim{grid-template-columns:minmax(0,1fr)}#pic{height:225px}#plot{height:180px}.lead{margin-bottom:14px}.kinds button{flex:1 1 40%}}
+</style>
+<header class="band hero"><div class="in">
+<h1>高斯定律</h1>
+<p class="lead">先拖一下高斯面，想起 E 怎麼隨 r 變，再往下翻卡。</p>
+<div class="row kinds" id="kinds" role="group" aria-label="電荷分布"></div>
+<div class="ctl"><label for="rad">高斯面位置：<span id="rtxt"></span></label><input id="rad" type="range" min="0.2" max="2.6" step="0.05" value="0.6"></div>
+<div class="sim">
+<svg id="pic" viewBox="0 8 360 268" role="img" aria-label="電荷分布與高斯面"></svg>
+<svg id="plot" viewBox="0 0 360 230" role="img" aria-label="電場大小對距離的圖"></svg>
+</div>
+<div class="out"><div><b>高斯面包住的電荷</b><span id="qenc"></span></div><div><b>這裡的電場</b><span id="efld"></span></div><p id="why"></p></div>
+</div></header>
+
+<style>
+.bar{border-bottom:2px solid var(--line)}
+.meter{display:flex;height:14px;border:2px solid var(--line);border-radius:7px;overflow:hidden;background:var(--soft);margin:12px 0 6px}
+.meter i{display:block;height:100%}.cnt{color:var(--mute);margin-bottom:14px}
+</style>
+<section class="band bar"><div class="in">
+<h2>我的熟悉度</h2>
+<div class="meter" id="meter" aria-hidden="true"></div><p class="cnt" id="cnt"></p>
+<div class="row"><button id="mAll" aria-pressed="true">全部重點</button><button id="mRed" aria-pressed="false">只看紅燈</button><button id="mQuiz" aria-pressed="false">今日 10 分鐘</button><button id="mTest" aria-pressed="false">每日 8 題</button><button id="flip" aria-pressed="false">全部翻開</button></div>
+</div></section>
+
+<style>
+.sec{margin-bottom:36px}.sec>p{color:var(--mute);margin:4px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:12px;align-items:start}
+.card{border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.q{width:100%;border:0;border-radius:0;text-align:start;display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:64px;padding:14px 16px;font-size:17px;line-height:1.5;font-weight:700}
+.q:focus-visible{outline-offset:-4px}
+.lamp{flex:none;font-size:13px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.lamp.r{background:var(--r);color:#fff}.lamp.y{background:var(--y);color:#15140f}.lamp.g{background:var(--g);color:#fff}
+.a{padding:2px 16px 16px}.f{background:var(--soft);border-radius:8px;padding:12px;margin-bottom:10px;overflow-x:auto;text-align:center;font-size:17px}
+.a ul{margin:0 0 14px;padding-inline-start:1.2em}.a li{margin-bottom:4px}
+.rate{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.rate button{padding:8px 4px;border-width:2px}
+.rate .r{border-color:var(--r)}.rate .y{border-color:var(--y)}.rate .g{border-color:var(--g)}
+.rate .r[aria-pressed=true]{background:var(--r);color:#fff}.rate .y[aria-pressed=true]{background:var(--y);color:#15140f}.rate .g[aria-pressed=true]{background:var(--g);color:#fff}
+.empty{border:2px dashed var(--line);border-radius:10px;padding:24px;max-width:36em}
+.quiz{max-width:640px;margin:auto}.qh{display:flex;justify-content:space-between;font-weight:700;margin-bottom:12px;font-variant-numeric:tabular-nums}
+.sec>.tq,.sec>.score{color:var(--ink)}.tq{font-size:18px;font-weight:700;margin-bottom:14px}.tag{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.opts{display:grid;gap:10px}.opts button{text-align:start;min-height:54px;display:flex;justify-content:space-between;align-items:center;gap:12px;line-height:1.5}
+.opts button:disabled{cursor:default;color:inherit;opacity:1}.opts .ok{border-color:var(--g);border-width:3px}.opts .no{border-color:var(--r);border-width:3px}.opts b{flex:none;font-size:14px}
+.why{background:var(--soft);border-radius:8px;padding:14px 16px;margin:14px 0}.why ol{margin:6px 0 0;padding-inline-start:1.3em}.why li{margin-bottom:6px}
+.score{font-size:52px;line-height:1.1;font-weight:900}.wrong{padding-inline-start:1.2em;margin:8px 0 16px}
+.days{display:flex;gap:8px;margin:8px 0 20px}.days div{flex:0 1 64px;text-align:center;border:2px solid var(--line);border-radius:8px;padding:6px 2px;font-size:13px}.days b{display:block;font-size:18px}
+.note{color:var(--mute);font-size:14px;max-width:44em}
+</style>
+<main class="band"><div class="in"><div id="list"></div><div id="quiz" class="quiz" hidden></div><div id="test" class="quiz" hidden></div>
+<p class="note">這是樣本頁，內容依一般普通物理課本整理，請和你的講義核對。標記和成績只存在這台裝置的瀏覽器裡。每日 8 題答錯時，對應的重點卡會自動改成「不熟」。</p></div></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>
+{
+const R=String.raw,$=id=>document.getElementById(id);
+const SEC=[
+["f","核心公式","看到名稱，先在紙上寫出公式，再翻開。"],
+["t","題型對照","看到這個條件，第一個想到什麼方法？"],
+["p","常見陷阱","先回答，再看理由。"],
+["e","代表例題","只要想第一步怎麼列式，不用算完。"]];
+const C=[
+["f1","高斯定律",R`\oint \vec E\cdot d\vec A=\dfrac{q_{enc}}{\varepsilon_0}`,[R`$q_{enc}$ 只算高斯面「內」的淨電荷。`,R`$\vec E$ 是所有電荷（包含面外）產生的總電場。`,"任何封閉面都成立；但要用它求出 E，電荷分布必須夠對稱。"]],
+["f2","電通量",R`\Phi=\int\vec E\cdot d\vec A\;\;\xrightarrow{\text{均勻場、平面}}\;\;EA\cos\theta`,[R`$\theta$ 是 $\vec E$ 和面的「法線」夾角，不是和面的夾角。`,"封閉面的法線朝外：穿出為正，穿入為負。"]],
+["f3","點電荷，或球對稱電荷的外部",R`E=\dfrac{kQ}{r^2}=\dfrac{Q}{4\pi\varepsilon_0 r^2}`,["球對稱分布在外部的電場，等同電荷全集中在球心。",R`$r$ 從球心量起。`]],
+["f4","均勻帶電實心絕緣球（內部與外部）",R`E=\begin{cases}\dfrac{kQr}{R^3}=\dfrac{\rho r}{3\varepsilon_0}&r<R\\[2ex]\dfrac{kQ}{r^2}&r>R\end{cases}`,[R`內部和 $r$ 成正比，外部和 $r^2$ 成反比。`,R`表面 $r=R$ 最大，而且連續。`]],
+["f5","無限長均勻帶電直線",R`E=\dfrac{\lambda}{2\pi\varepsilon_0 r}=\dfrac{2k\lambda}{r}`,[R`$\lambda$ 是每單位長度的電荷。`,R`和 $r$ 的一次方成反比，不是平方。`]],
+["f6","無限大均勻帶電薄平面",R`E=\dfrac{\sigma}{2\varepsilon_0}`,["和距離無關，兩側都有電場，方向垂直平面。"]],
+["f7","靜電平衡的導體（內部與表面外側）",R`E_{\text{內}}=0,\qquad E_{\text{表面外側}}=\dfrac{\sigma}{\varepsilon_0}`,["淨電荷全部在表面，表面外側的電場垂直表面。",R`$\sigma$ 是「該處」的面電荷密度，各處可以不同。`]],
+["f8","等量異號的平行大平板",R`E_{\text{板間}}=\dfrac{\sigma}{\varepsilon_0},\qquad E_{\text{板外}}=0`,[R`兩片各貢獻 $\sigma/2\varepsilon_0$：板間同向相加，板外反向抵消。`]],
+["t1","電荷呈球對稱（球、球殼、同心球）",R`E\cdot 4\pi r^2=\dfrac{q_{enc}}{\varepsilon_0}`,["取同心球面當高斯面。","一個區域取一個球面，分區列式。"]],
+["t2","無限長直線、圓柱、同軸電纜",R`E\cdot 2\pi rL=\dfrac{q_{enc}}{\varepsilon_0}`,["取同軸圓柱面。",R`兩個端面的通量是 0，因為 $\vec E$ 和端面平行。`,R`長度 $L$ 最後一定會消掉。`]],
+["t3","無限大平面",R`2EA=\dfrac{\sigma A}{\varepsilon_0}`,["取穿過平面的藥盒形（短圓柱）高斯面。","通量只在兩個底面，側面是 0。"]],
+["t4",R`電荷密度隨位置改變，例如 $\rho(r)=\rho_0\,r/R$`,R`q_{enc}=\int_0^r\rho(r')\,4\pi r'^2\,dr'`,[R`不能直接用 $\rho\times$ 體積，要先切薄球殼積分。`,R`圓柱對稱時，體積元素改成 $2\pi r'L\,dr'$。`]],
+["t5",R`導體球殼（淨電荷 $Q$）的空腔裡放了 $+q$`,R`q_{\text{內表面}}=-q,\qquad q_{\text{外表面}}=Q+q`,[R`把高斯面畫在導體「肉」裡，$E=0$，所以 $q_{enc}=0$。`,"內表面先決定，外表面再用電荷守恆求。"]],
+["t6","點電荷在立方體的中心或角落，問通量",R`\begin{aligned}\text{中心，每一面：}&\dfrac{q}{6\varepsilon_0}\\[1ex]\text{角落，整個立方體：}&\dfrac{q}{8\varepsilon_0}\end{aligned}`,["用對稱性分配通量，不要積分。",R`在角落時，相鄰的三面通量為 0，另外三面各 $q/24\varepsilon_0$。`]],
+["t7","均勻帶電球裡挖了一個球形空腔",R`\vec E_{\text{空腔}}=\dfrac{\rho\,\vec a}{3\varepsilon_0}`,[R`疊加：完整的 $+\rho$ 大球，加上填在空腔的 $-\rho$ 小球。`,R`$\vec a$ 從大球心指向空腔中心，所以空腔內是均勻電場。`]],
+["t8","有限長的棒、圓環、圓盤",R`\vec E=\int\dfrac{k\,dq}{r^2}\,\hat r`,["對稱性不足，高斯定律雖然成立，但解不出 E。","改用庫侖定律直接積分，先用對稱消去分量。"]],
+["p1","封閉面的總通量是 0，面上的電場就一定是 0 嗎？",R`\Phi=0\;\not\Rightarrow\;E=0`,["不一定。面外放一個電荷，穿入和穿出相等，總通量是 0，但面上處處有電場。"]],
+["p2","導體球內部 E = 0，電位也是 0 嗎？",R`V_{\text{內}}=V_{\text{表面}}=\dfrac{kQ}{R}`,[R`不是。$E=0$ 代表電位「不變」，不是等於 0。`,R`上式是孤立導體球，取無窮遠處 $V=0$。`]],
+["p3",R`什麼時候是 $\sigma/2\varepsilon_0$，什麼時候是 $\sigma/\varepsilon_0$？`,R`\text{單一薄面 }\dfrac{\sigma}{2\varepsilon_0}\qquad\text{導體表面 }\dfrac{\sigma}{\varepsilon_0}`,["薄平面的通量從兩側出去，導體只從外側出去（內部 E = 0）。","導體板兩面都有電荷時，σ 指的是其中一面的密度。"]],
+["p4",R`算絕緣球內部（$r<R$）時，電荷要代總電荷 $Q$ 嗎？`,R`q_{enc}=Q\,\dfrac{r^3}{R^3}`,[R`不行，只能代高斯面包住的部分。上式適用均勻帶電。`,R`導體球則是 $q_{enc}=0$，先看清楚題目是哪一種。`]],
+["p5","把高斯面放大成兩倍，通量會變嗎？",R`\Phi=\dfrac{q_{enc}}{\varepsilon_0}`,["只要沒有包進新的電荷就不變，和面的大小、形狀無關。"]],
+["p6",R`題目說「距離球的表面 $d$」，公式的 $r$ 要代多少？`,R`r=R+d`,[R`球對稱公式的 $r$ 一律從球心量。`]],
+["e1",R`半徑 $a$ 的絕緣球均勻帶電 $+Q$，外面有同心導體球殼（內半徑 $b$、外半徑 $c$），球殼淨電荷 $-3Q$。求各區電場。`,R`\begin{aligned}r<a:&\;\;\tfrac{kQr}{a^3}\text{（向外）}\\a<r<b:&\;\;\tfrac{kQ}{r^2}\text{（向外）}\\b<r<c:&\;\;0\\r>c:&\;\;\tfrac{2kQ}{r^2}\text{（向內）}\end{aligned}`,["第一步：依半徑分成四區，各畫一個同心球面。",R`導體內 $E=0$，所以內表面是 $-Q$，外表面是 $-3Q+Q=-2Q$。`,R`最外區的淨電荷是 $Q-3Q=-2Q$，方向向內。`]],
+["e2",R`半徑 $R$ 的球，電荷密度 $\rho=\rho_0\,r/R$。求球內與球外的電場。`,R`\begin{aligned}r<R:&\;\;E=\frac{\rho_0 r^2}{4\varepsilon_0R}\\[1ex]r>R:&\;\;E=\frac{\rho_0R^3}{4\varepsilon_0r^2}\end{aligned}`,[R`第一步：$q_{enc}=\int_0^r\rho_0\frac{r'}{R}4\pi r'^2dr'=\dfrac{\pi\rho_0r^4}{R}$。`,R`再代入 $E\cdot4\pi r^2=q_{enc}/\varepsilon_0$。`,R`球外用總電荷 $Q=\pi\rho_0R^3$。`]]
+];
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const tex=(s,d)=>{try{return katex.renderToString(s,{displayMode:!!d,throwOnError:false})}catch(e){return "<code>"+esc(s)+"</code>"}};
+const mix=s=>s.split("$").map((x,i)=>i%2?tex(x):esc(x)).join("");
+
+/* 進度 */
+const KEY="gauss-review-v1";let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const NAME={r:"不熟",y:"普通",g:"熟"},lv=id=>S[id]&&S[id].v;
+const lamp=id=>`<span class="lamp ${lv(id)||""}">${NAME[lv(id)]||"未標記"}</span>`;
+const rate=id=>`<div class="rate">${["r","y","g"].map(k=>`<button class="${k}" data-rate="${id}" data-v="${k}" aria-pressed="${lv(id)===k}">${NAME[k]}</button>`).join("")}</div>`;
+const ans=c=>`<div class="f">${tex(c[2],1)}</div><ul>${c[3].map(x=>`<li>${mix(x)}</li>`).join("")}</ul>`;
+let mode="all",openAll=false;const open=new Set();
+const card=c=>{const o=open.has(c[0]);return `<article class="card" id="c-${c[0]}"><button class="q" data-open="${c[0]}" aria-expanded="${o}"><span>${mix(c[1])}</span>${lamp(c[0])}</button><div class="a" ${o?"":"hidden"}>${ans(c)}${rate(c[0])}</div></article>`};
+function meter(){const n={r:0,y:0,g:0};C.forEach(c=>{if(lv(c[0]))n[lv(c[0])]++});
+$("meter").innerHTML=["g","y","r"].map(k=>`<i style="width:${n[k]/C.length*100}%;background:var(--${k})"></i>`).join("");
+$("cnt").textContent=`共 ${C.length} 張：熟 ${n.g}、普通 ${n.y}、不熟 ${n.r}、未標記 ${C.length-n.r-n.y-n.g}`}
+function list(){const out=SEC.map(([k,t,d])=>{const cs=C.filter(c=>c[0][0]===k&&(mode!=="red"||lv(c[0])==="r"));return cs.length?`<section class="sec"><h2>${t}</h2><p>${d}</p><div class="grid">${cs.map(card).join("")}</div></section>`:""}).join("");
+$("list").innerHTML=out||`<p class="empty sec">目前沒有紅燈。翻開卡片後標記「不熟」，它就會出現在這裡。</p>`}
+/* 今日 10 分鐘：紅燈 → 普通 → 未標記 → 最久沒看的熟卡，取 10 張 */
+let Q=[],qi=0,shown=false,left=600,tick=0,tally={};
+function start(){const w={r:0,y:1,undefined:2,g:3};Q=C.map(c=>({c,w:w[lv(c[0])],t:(S[c[0]]||{}).t||0,x:Math.random()})).sort((a,b)=>a.w-b.w||a.t-b.t||a.x-b.x).slice(0,10).map(o=>o.c);
+qi=0;shown=false;left=600;tally={r:0,y:0,g:0};clearInterval(tick);tick=setInterval(()=>{if(left>0)left--;const e=$("clock");if(e)e.textContent=clock()},1000);quiz()}
+const clock=()=>left?`剩 ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`:"時間到，做完這張就好";
+function quiz(){const c=Q[qi];
+if(!c){clearInterval(tick);$("quiz").innerHTML=`<div class="sec"><h2>這輪完成</h2><p>熟 ${tally.g}、普通 ${tally.y}、不熟 ${tally.r}。不熟的卡下一輪會最先出現。</p><button id="again">再來一輪</button></div>`;return}
+$("quiz").innerHTML=`<div class="sec"><div class="qh"><span>第 ${qi+1} / ${Q.length} 張</span><span id="clock">${clock()}</span></div><article class="card"><div class="q"><span>${mix(c[1])}</span>${lamp(c[0])}</div><div class="a">${shown?ans(c)+rate(c[0]):`<button id="show" style="width:100%">想好了，看答案</button>`}</div></article></div>`}
+function setMode(m){mode=m;[["mAll","all"],["mRed","red"],["mQuiz","quiz"],["mTest","test"]].forEach(([i,k])=>$(i).setAttribute("aria-pressed",m===k));
+const q=m==="quiz"||m==="test";$("list").hidden=q;$("quiz").hidden=m!=="quiz";$("test").hidden=m!=="test";$("flip").hidden=q;clearInterval(tick);if(m==="quiz")start();else if(m==="test")openTest();else list()}
+$("mAll").onclick=()=>setMode("all");$("mRed").onclick=()=>setMode("red");$("mQuiz").onclick=()=>setMode("quiz");$("mTest").onclick=()=>setMode("test");
+$("flip").onclick=()=>{openAll=!openAll;C.forEach(c=>openAll?open.add(c[0]):open.delete(c[0]));$("flip").setAttribute("aria-pressed",openAll);$("flip").textContent=openAll?"全部蓋上":"全部翻開";list()};
+document.querySelector("main").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+if(b.dataset.open){const id=b.dataset.open,o=!open.has(id);o?open.add(id):open.delete(id);b.setAttribute("aria-expanded",o);b.nextElementSibling.hidden=!o}
+else if(b.dataset.rate){const id=b.dataset.rate,v=b.dataset.v;S[id]={v,t:Date.now()};save();meter();
+ if(mode==="quiz"){tally[v]++;qi++;shown=false;quiz()}
+ else{const el=$("c-"+id);el.querySelector(".lamp").outerHTML=lamp(id);el.querySelectorAll("[data-rate]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===v))}}
+else if(b.id==="show"){shown=true;quiz()}else if(b.id==="again")start();else testClick(b)});
+
+/* 每日 8 題：每個觀念是一個出題函式，數字由種子決定；opts 第一個是正解 */
+const G=[
+["insIn","電場與高斯","f4","絕緣球內部的電場",k=>{const n=k(2,4);return[R`均勻帶電的實心絕緣球，半徑 $R$，表面電場大小為 $E_0$。在 $r=R/${n}$ 處，電場是多少？`,[R`$E_0/${n}$`,R`$E_0/${n*n}$`,R`$${n*n}E_0$`,"$0$"],[R`包住的電荷剩 $Q/${n}^3$。`,R`高斯面的面積剩表面的 $1/${n}^2$。`,R`兩者相除：$E=E_0/${n}$。球內的 $E$ 和 $r$ 成正比。`]]}],
+["insOut","電場與高斯","f3","球外的電場",k=>{const n=k(2,5);return[R`帶電球的表面電場是 $E_0$（球對稱，半徑 $R$）。距離球心 $${n}R$ 處的電場是多少？`,[R`$E_0/${n*n}$`,R`$E_0/${n}$`,R`$E_0/${n**3}$`,"$E_0$"],["球外包住的電荷不變，都是全部的 $Q$。",R`面積變成 $${n}^2=${n*n}$ 倍。`,R`所以 $E=E_0/${n*n}$。`]]}],
+["enc","電場與高斯","p4","高斯面包住多少電荷",k=>{const n=k(2,4);return[R`半徑 $R$ 的絕緣球均勻帶電 $Q$。半徑 $R/${n}$ 的同心高斯面包住多少電荷？`,[R`$Q/${n**3}$`,R`$Q/${n*n}$`,R`$Q/${n}$`,"$Q$"],["均勻帶電，所以電荷和體積成正比。",R`體積和半徑三次方成正比：$(1/${n})^3=1/${n**3}$。`]]}],
+["line","電場與高斯","f5","長直線的電場",k=>{const n=k(2,5);return[R`無限長均勻帶電直線，距離 $d$ 處的電場是 $E_0$。距離變成 $${n}d$ 時，電場是多少？`,[R`$E_0/${n}$`,R`$E_0/${n*n}$`,"$E_0$",R`$${n}E_0$`],[R`圓柱高斯面：$E\cdot2\pi rL=\lambda L/\varepsilon_0$。`,R`$E$ 和 $r$ 的一次方成反比，所以是 $E_0/${n}$。`]]}],
+["plane","電場與高斯","f6","大平面的電場",k=>{const n=k(2,5);return[R`無限大均勻帶電薄平面，距離 $d$ 處的電場是 $E_0$。距離變成 $${n}d$ 時，電場是多少？`,["$E_0$",R`$E_0/${n}$`,R`$E_0/${n*n}$`,R`$${n}E_0$`],[R`藥盒高斯面：$2EA=\sigma A/\varepsilon_0$。`,"式子裡沒有距離，所以電場不變。"]]}],
+["net","電場與高斯","f1","總通量只看面內",k=>{const b=k(1,3),a=b+k(1,4);let c=k(2,6);if(c===2*b)c++;return[R`封閉面內有 $+${a}\,\mu C$ 和 $-${b}\,\mu C$，面外有 $+${c}\,\mu C$。計算總通量時，$q_{enc}$ 要代多少？`,[R`$+${a-b}\,\mu C$`,R`$+${a-b+c}\,\mu C$`,R`$+${a+b}\,\mu C$`,R`$+${a+b+c}\,\mu C$`],["面外的電荷穿入和穿出相等，總通量貢獻是 0。",R`面內取代數和：$${a}-${b}=${a-b}$。`]]}],
+["cube","電場與高斯","t6","立方體的通量",k=>{const n=[5,7,11][k(0,2)];return[R`點電荷 $q$ 在立方體中心時，整個立方體的總通量是 $\Phi_0$。電荷改成 $${n}q$ 後，其中一面的通量是多少？`,[R`$${n}\Phi_0/6$`,R`$${n}\Phi_0$`,R`$${n}\Phi_0/4$`,R`$\Phi_0/6$`],[R`總通量和電荷成正比，變成 $${n}\Phi_0$。`,"六個面對稱，每一面分到六分之一。"]]}],
+["shell","電位與導體","t5","導體球殼的感應電荷",k=>{const n=k(2,5);let m=k(1,6);while(m===n||m===2*n)m=m%6+1;const g=v=>v<0?"-"+(v===-1?"":-v)+"Q":"+"+(v===1?"":v)+"Q";return[R`導體球殼的淨電荷是 $${g(-m)}$，空腔中心放 $${g(n)}$ 的點電荷。球殼「外表面」的電荷是多少？`,[`$${g(n-m)}$`,`$${g(-n)}$`,`$${g(-m)}$`,`$${g(n+m)}$`],[R`導體內 $E=0$，所以內表面是 $${g(-n)}$。`,R`球殼的總電荷不變：外表面 $=${g(-m)}-(${g(-n)})=${g(n-m)}$。`]]}],
+["conEV","電位與導體","p2","導體球內的電場和電位",k=>{const v=k(2,9)*100,n=k(2,4);return[R`孤立帶電導體球，表面電位是 $${v}\,V$（無窮遠處為 0）。在球內 $r=R/${n}$ 處，電場和電位各是多少？`,[R`$E=0,\;V=${v}\,V$`,R`$E=0,\;V=0$`,R`$E\ne0,\;V=${v}\,V$`,R`$E=0,\;V=${v*n}\,V$`],["靜電平衡時，導體內部 $E=0$。","$E=0$ 代表移動電荷不用作功，所以電位不變。",R`整顆球是等位體，球內電位等於表面的 $${v}\,V$。`]]}],
+["ptEV","電位與導體","","點電荷的 E 和 V",k=>{const n=k(2,5);return[R`點電荷在距離 $r$ 處的電場是 $E_0$、電位是 $V_0$。距離變成 $${n}r$ 時呢？`,[R`$E_0/${n*n},\;V_0/${n}$`,R`$E_0/${n},\;V_0/${n*n}$`,R`$E_0/${n*n},\;V_0/${n*n}$`,R`$E_0/${n},\;V_0/${n}$`],["電場 $E=kq/r^2$，和距離平方成反比。","電位 $V=kq/r$，和距離一次方成反比。"]]}],
+["wire","電流與電路","","導線拉長後的電阻",k=>{const n=k(2,5);return[R`電阻 $R$ 的導線，體積不變，均勻拉長成原來的 $${n}$ 倍。新的電阻是多少？`,[R`$${n*n}R$`,R`$${n}R$`,"$R$",R`$R/${n}$`],[R`長度變 $${n}$ 倍。`,R`體積不變，所以截面積變 $1/${n}$。`,R`$R=\rho L/A$，電阻變 $${n}\times${n}=${n*n}$ 倍。`]]}],
+["par","電流與電路","","並聯電阻",k=>{const[a,b,c]=[[3,6,2],[4,12,3],[6,12,4],[10,15,6],[20,30,12],[5,20,4]][k(0,5)];return[R`$${a}\,\Omega$ 和 $${b}\,\Omega$ 並聯，等效電阻是多少？`,[R`$${c}\,\Omega$`,R`$${a+b}\,\Omega$`,R`$${(a+b)/2}\,\Omega$`,R`$${a}\,\Omega$`],[R`$R=\dfrac{R_1R_2}{R_1+R_2}=\dfrac{${a*b}}{${a+b}}=${c}\,\Omega$。`,"檢查：並聯的結果一定比最小的那個還小。"]]}],
+["rcU","電容與 RC","","RC 放電的能量",k=>{const n=[2,3,5,7][k(0,3)];return[R`RC 放電電路，時間常數是 $\tau$。電容的儲能降到原來的 $1/${n}$，需要多久？`,[R`$\dfrac{\tau}{2}\ln ${n}$`,R`$\tau\ln ${n}$`,R`$2\tau\ln ${n}$`,R`$\tau/${n}$`],[R`電荷：$q=q_0e^{-t/\tau}$。`,R`能量和 $q^2$ 成正比：$U=U_0e^{-2t/\tau}$。`,R`令 $e^{-2t/\tau}=1/${n}$，得 $t=\dfrac{\tau}{2}\ln ${n}$。`]]}],
+["rcV","電容與 RC","","RC 放電的電壓",k=>{const n=[2,3,5,7][k(0,3)];return[R`RC 放電電路，時間常數是 $\tau$。電容的電壓降到原來的 $1/${n}$，需要多久？`,[R`$\tau\ln ${n}$`,R`$\dfrac{\tau}{2}\ln ${n}$`,R`$2\tau\ln ${n}$`,R`$\tau/${n}$`],[R`電壓：$V=V_0e^{-t/\tau}$，指數沒有 2。`,R`令 $e^{-t/\tau}=1/${n}$，得 $t=\tau\ln ${n}$。`]]}],
+["dieQ","電容與 RC","","拔掉電池後插入介電質",k=>{const n=k(2,5);return[R`平行板電容充電後「拔掉電池」，再插滿介電常數 $\kappa=${n}$ 的介電質。儲能變成多少？（原本 $U_0$）`,[R`$U_0/${n}$`,R`$${n}U_0$`,"$U_0$",R`$U_0/${n*n}$`],["拔掉電池，電荷 $Q$ 不變。",R`電容變成 $${n}C$。`,R`用 $U=Q^2/2C$，儲能變 $1/${n}$。`]]}],
+["dieV","電容與 RC","","接著電池插入介電質",k=>{const n=k(2,5);return[R`平行板電容「一直接著電池」，插滿介電常數 $\kappa=${n}$ 的介電質。儲能變成多少？（原本 $U_0$）`,[R`$${n}U_0$`,R`$U_0/${n}$`,"$U_0$",R`$${n*n}U_0$`],["接著電池，電壓 $V$ 不變。",R`電容變成 $${n}C$。`,R`用 $U=CV^2/2$，儲能變 $${n}$ 倍。`]]}]];
+const GM=Object.fromEntries(G.map(g=>[g[0],g]));
+const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const newSeed=()=>Math.floor(Math.random()*2**31);
+function build(it){const f=rng(it.s),k=(a,b)=>a+Math.floor(f()*(b-a+1)),[q,o,w]=GM[it.id][4](k),ix=[0,1,2,3];for(let i=3;i;i--){const j=k(0,i);[ix[i],ix[j]]=[ix[j],ix[i]]}return{q,o,w,ix}}
+/* need：還要連續答對幾次才不算弱點。這三個是先前小測錯過的觀念 */
+const TK="daily8-v1";let T={c:{conEV:{need:2},wire:{need:2},rcU:{need:2}},day:null,hist:[]};
+try{const o=JSON.parse(localStorage.getItem(TK));if(o&&o.c)T=o}catch(e){}
+const saveT=()=>{try{localStorage.setItem(TK,JSON.stringify(T))}catch(e){}};
+const need=id=>(T.c[id]||{}).need||0;
+function openTest(){if(!T.day||T.day.d!==today()){const o=G.map(g=>({id:g[0],w:need(g[0]),t:(T.c[g[0]]||{}).t||0,x:Math.random()})).sort((a,b)=>a.t-b.t||a.x-b.x);
+const weak=o.filter(x=>x.w).slice(0,4),rest=o.filter(x=>!weak.includes(x)).sort((a,b)=>!!a.w-!!b.w).slice(0,8-weak.length);
+T.day={d:today(),extra:false,i:0,items:[...weak,...rest].sort(()=>Math.random()-.5).map(x=>({id:x.id,s:newSeed(),weak:!!x.w}))};saveT()}drawTest()}
+const days=()=>T.hist.length?`<h2>最近的成績</h2><div class="days">${T.hist.slice(-5).map(h=>`<div><b>${h.n}/8</b>${h.d.slice(5).replace("-","/")}</div>`).join("")}</div>`:"";
+function drawTest(){const D=T.day,it=D.items[D.i];
+if(!it){const bad=D.items.filter(x=>x.p!==0);
+$("test").innerHTML=`<div class="sec"><h2>${D.extra?"錯題重練完成":"今天的 8 題完成"}</h2><p class="score">${D.items.length-bad.length} / ${D.items.length}</p>${bad.length?`<p>要再看的觀念：</p><ul class="wrong">${bad.map(x=>`<li>${GM[x.id][3]}</li>`).join("")}</ul><button id="redo">換數字重練錯題</button>`:`<p>全部答對，明天再來。</p>`}</div>${days()}`;return}
+const b=build(it),g=GM[it.id],done=it.p!==undefined;
+$("test").innerHTML=`<div class="sec"><div class="qh"><span>${D.extra?"錯題重練":"每日 8 題"}</span><span>第 ${D.i+1} / ${D.items.length} 題</span></div><div class="tag"><span class="lamp">${g[1]}</span>${it.weak?`<span class="lamp r">錯過的觀念</span>`:""}</div><p class="tq">${mix(b.q)}</p>
+<div class="opts">${b.ix.map(i=>`<button data-pick="${i}" ${done?"disabled":""} class="${done?(i===0?"ok":i===it.p?"no":""):""}"><span>${mix(b.o[i])}</span>${done?(i===0?"<b>正確答案</b>":i===it.p?"<b>你選的</b>":""):""}</button>`).join("")}</div>
+${done?`<div class="why" role="status"><b>${it.p===0?"答對了":"答錯了，一步一步看"}</b><ol>${b.w.map(x=>`<li>${mix(x)}</li>`).join("")}</ol></div><button id="nextQ" aria-pressed="true" style="width:100%">${D.i+1<D.items.length?"下一題":"看結果"}</button>`:""}</div>`}
+function testClick(b){const D=T.day;
+if(b.dataset.pick!==undefined){const it=D.items[D.i],p=+b.dataset.pick,g=GM[it.id];it.p=p;T.c[it.id]={need:p===0?Math.max(0,need(it.id)-1):2,t:Date.now()};
+if(p&&g[2]){S[g[2]]={v:"r",t:Date.now()};save();meter()}
+if(!D.extra&&D.i===7){T.hist=T.hist.filter(h=>h.d!==D.d);T.hist.push({d:D.d,n:D.items.filter(x=>x.p===0).length});T.hist=T.hist.slice(-60)}
+saveT();drawTest();$("nextQ").focus({preventScroll:true})}
+else if(b.id==="nextQ"){D.i++;saveT();drawTest();$("test").scrollIntoView({block:"start"})}
+else if(b.id==="redo"){T.day={d:D.d,extra:true,i:0,items:D.items.filter(x=>x.p!==0).map(x=>({id:x.id,s:newSeed(),weak:true}))};saveT();drawTest()}}
+
+/* 互動圖 */
+const K={
+ins:{n:"絕緣球",E:x=>x<1?x:1/x**2,q:x=>x<1?`${Math.round(x**3*100)}% 的 Q`:"全部的 Q",u:"kQ/R²",w:x=>x<1?"面內的電荷隨 r³ 增加，面積隨 r² 增加，所以 E 和 r 成正比。":"電荷已全部包住，之後只剩面積變大，E 隨 r² 變小。"},
+con:{n:"導體球",E:x=>x<1?0:1/x**2,q:x=>x<1?"0":"全部的 Q",u:"kQ/R²",w:x=>x<1?"導體的電荷都在表面，內部高斯面沒包到電荷，E = 0。但電位不是 0。":"在外部和絕緣球完全一樣：kQ/r²。"},
+lin:{n:"長直線",E:x=>1/x,q:()=>"λL",u:"2kλ",w:()=>"這是從線的正上方看。包住的電荷不變，圓柱側面積隨 r 變大，所以 E 和 r 成反比。"},
+pla:{n:"大平面",E:()=>1,q:()=>"σA",u:"σ/2ε₀",w:()=>"藥盒拉長，底面積和包住的電荷都不變，所以 E 和距離無關。"}};
+let kind="ins";
+$("kinds").innerHTML=Object.entries(K).map(([k,v])=>`<button data-k="${k}" aria-pressed="${k===kind}">${v.n}</button>`).join("");
+$("kinds").onclick=e=>{const b=e.target.closest("button");if(!b)return;kind=b.dataset.k;[...$("kinds").children].forEach(x=>x.setAttribute("aria-pressed",x===b));draw()};
+const arrow=(x,y,a,l)=>{if(l<1)return"";const h=Math.min(8,l*.7),X=x+l*Math.cos(a),Y=y+l*Math.sin(a),p=d=>`${X-h*Math.cos(a+d)},${Y-h*Math.sin(a+d)}`;return `<path d="M${x},${y}L${X},${Y}M${p(.5)}L${X},${Y}L${p(-.5)}" fill="none" stroke="var(--plus)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`};
+const plus=(x,y)=>`<path d="M${x-4},${y}h8M${x},${y-4}v8" stroke="var(--plus)" stroke-width="2"/>`;
+function draw(){const x=+$("rad").value,k=K[kind],E=k.E(x),cx=180,cy=142,u=42,L=Math.min(44*E,52);let s="";
+if(kind==="pla"){const w=x*u*.9;s+=`<rect x="176" y="10" width="8" height="264" fill="var(--plus)" opacity=".28"/>`;for(let y=24;y<270;y+=26)s+=plus(cx,y);
+s+=`<rect x="${cx-w}" y="${cy-46}" width="${2*w}" height="92" rx="4" fill="none" stroke="var(--gs)" stroke-width="3" stroke-dasharray="7 5"/>`;[-28,0,28].forEach(d=>{s+=arrow(cx+w,cy+d,0,44)+arrow(cx-w,cy+d,Math.PI,44)})}
+else{const rr=x*u;
+if(kind==="lin")s+=`<circle cx="${cx}" cy="${cy}" r="6" fill="var(--plus)"/>`;
+else{s+=`<circle cx="${cx}" cy="${cy}" r="${u}" fill="var(--plus)" fill-opacity="${kind==="ins"?.22:.06}" stroke="var(--plus)" stroke-width="${kind==="con"?3:1.5}"/>`;
+if(kind==="ins")[[0,0],[16,0],[-16,0],[8,14],[-8,14],[8,-14],[-8,-14],[26,12],[-26,12],[26,-12],[-26,-12],[0,27],[0,-27]].forEach(p=>s+=plus(cx+p[0],cy+p[1]));
+else for(let i=0;i<10;i++)s+=plus(cx+u*Math.cos(i*Math.PI/5),cy+u*Math.sin(i*Math.PI/5))}
+for(let i=0;i<12;i++){const a=i*Math.PI/6+.26;s+=arrow(cx+rr*Math.cos(a),cy+rr*Math.sin(a),a,L)}
+s+=`<circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="var(--gs)" stroke-width="3" stroke-dasharray="7 5"/>`}
+s+=`<text x="6" y="24" style="fill:var(--gs);font-weight:700">虛線：高斯面</text><text x="6" y="42" style="fill:var(--plus);font-weight:700">箭頭：電場 E</text>`;$("pic").innerHTML=s;
+const px=v=>36+v*100,top=kind==="lin"?2.4:1.25,py=v=>196-Math.min(v,top)/top*168;let d="",st=0;
+for(let i=2;i<=300;i++){const v=i/100,e=k.E(v);if(e>top){st=0;continue}d+=(st?"L":"M")+px(v)+","+py(e);st=1}
+$("plot").innerHTML=`<path d="M36,14V196H348" fill="none" stroke="var(--ink)" stroke-width="2"/><text x="12" y="20">E</text><text x="344" y="214" text-anchor="end">距離 r</text>${kind==="ins"||kind==="con"?`<path d="M136,28V196" stroke="var(--mute)" stroke-dasharray="3 4"/><text x="136" y="214" text-anchor="middle">R（球面）</text>`:""}<path d="${d}" fill="none" stroke="var(--plus)" stroke-width="3.5" stroke-linejoin="round"/><path d="M${px(x)},196V${py(E)}" stroke="var(--gs)" stroke-width="2" stroke-dasharray="5 4"/><circle cx="${px(x)}" cy="${py(E)}" r="7" fill="var(--gs)"/>`;
+$("rtxt").textContent=kind==="pla"?`離平面 ${x.toFixed(2)} 公尺`:`r = ${x.toFixed(2)} ${kind==="lin"?"公尺":"R"}`;$("qenc").textContent=k.q(x);$("efld").textContent=kind==="pla"?k.u:E===0?"0":`${E.toFixed(2)} × ${k.u}`;$("why").textContent=k.w(x)}
+$("rad").oninput=draw;draw();meter();list();
+}
+</script>
+</body>
+</html>
