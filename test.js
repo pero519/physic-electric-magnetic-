@@ -15,7 +15,7 @@ let fail = 0, warn = [];
 const err = (id, s, m) => { if (fail++ < 40) console.log(`✗ ${id} ${s}: ${m}`); };
 
 /* A */
-const bad = /NaN|undefined|Infinity|null|\+-|--|-0(?![.\d])|\d\.\d{5,}|\$\$/;
+const bad = /NaN|undefined|Infinity|null|\+-|--|-0(?![.\d])|\d\.\d{5,}|\$\$|(?<![\\\w])(mathrm|dfrac|tfrac|times|sqrt|frac)\b/;
 const texErr = s => { const parts = s.split("$"); if (parts.length % 2 === 0) return "錢字號沒有成對"; for (let i = 1; i < parts.length; i += 2) { try { katex.renderToString(parts[i], { throwOnError: true }); } catch (e) { return e.message; } } return ""; };
 const ids = new Set(), rows = [];
 B.CARDS.forEach(c => { [c.title, ...c.pts].forEach(t => { const e = texErr(t); if (e) err(c.id, "卡片", e); }); try { katex.renderToString(c.tex, { throwOnError: true, displayMode: true }); } catch (e) { err(c.id, "卡片公式", e.message); } });
