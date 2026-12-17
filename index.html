@@ -84,7 +84,7 @@ button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg);bord
 <div id="home" class="home">
 <header class="band"><div class="in"><h1>物理複習筆記本</h1><p class="lead">《大學物理學精要》講義・每本筆記本每天 8 題</p></div></header>
 <main class="band" style="padding-top:0"><div class="in"><div class="books" id="books"></div>
-<p class="note">點一本筆記本進去，可以做每日 8 題、看各單元常見陷阱和重點卡。作答紀錄只存在這台裝置的瀏覽器裡。</p></div></main>
+<p class="note">點一本筆記本進去，可以做每日 8 題、看各單元常見陷阱和重點卡。作答紀錄只存在這台裝置的瀏覽器裡。<br><span style="opacity:.6">版本 v4（2026/12，含 Ch18 磁場）</span></p></div></main>
 </div>
 <div id="nb" hidden>
 <header class="band hero"><div class="in">
@@ -104,10 +104,11 @@ button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg);bord
 <script src="ch/c15.js"></script>
 <script src="ch/c16.js"></script>
 <script src="ch/c17.js"></script>
+<script src="ch/c18.js"></script>
 <script src="ch/c19.js"></script>
 <script src="ch/c24.js"></script>
 <script src="ch/c7.js"></script>
 <script src="app.js"></script>
-<script>/* 加入主畫面後可離線使用（在 claude.ai 預覽裡不會啟用） */try{if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}</script>
+<script>/* 加入主畫面後可離線使用（在 claude.ai 預覽裡不會啟用） */try{if("serviceWorker"in navigator&&location.protocol==="https:"){let re=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(re){re=false;location.reload()}});navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{r.update();document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update()})}).catch(()=>{})}}catch(e){}</script>
 </body>
 </html>

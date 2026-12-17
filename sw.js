@@ -1,13 +1,14 @@
 /* 離線快取：先用網路拿最新版，沒網路時用快取。新增章節後把 V 加 1。 */
-const V = "daily8-v3";
-const FILES = ["./", "index.html", "core.js", "app.js", "ch/subjects.js", "ch/c15.js", "ch/c16.js", "ch/c17.js", "ch/c19.js", "ch/c24.js", "ch/c7.js",
+const V = "daily8-v4";
+const FILES = ["./", "index.html", "core.js", "app.js", "ch/subjects.js", "ch/c15.js", "ch/c16.js", "ch/c17.js", "ch/c18.js", "ch/c19.js", "ch/c24.js", "ch/c7.js",
   "vendor/katex/katex.min.js", "vendor/katex/katex.min.css", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png"];
-self.addEventListener("install", e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
+self.addEventListener("install", e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
-  e.respondWith(fetch(e.request).then(r => {
-    if (r.ok && new URL(e.request.url).origin === location.origin) { const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); }
+  const same = new URL(e.request.url).origin === location.origin;
+  e.respondWith((same ? fetch(e.request.url, { cache: "no-store" }) : fetch(e.request)).then(r => {
+    if (r.ok && same) { const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); }
     return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
