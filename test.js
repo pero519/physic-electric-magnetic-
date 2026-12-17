@@ -11,12 +11,12 @@ const B = global.BANK = require("./core.js");
 const files = [...fs.readFileSync(path.join(__dirname, "index.html"), "utf8").matchAll(/src="(ch\/[\w-]+\.js)"/g)].map(m => m[1]);
 files.forEach(f => require("./" + f));
 const N = +process.argv[2] || 500;
-let fail = 0, warn = [];
+let fail = 0, warn = [], calcN = 0;
 const err = (id, s, m) => { if (fail++ < 40) console.log(`✗ ${id} ${s}: ${m}`); };
 
 /* A */
 const bad = /NaN|undefined|Infinity|null|\+-|--|-0(?![.\d])|\d\.\d{5,}|\$\$|(?<![\\\w])(mathrm|dfrac|tfrac|times|sqrt|frac)\b/;
-const texErr = s => { const parts = s.split("$"); if (parts.length % 2 === 0) return "錢字號沒有成對"; for (let i = 1; i < parts.length; i += 2) { try { katex.renderToString(parts[i], { throwOnError: true }); } catch (e) { return e.message; } } return ""; };
+const texErr = s => { const parts = s.split("$"); if (parts.length % 2 === 0) return "錢字號沒有成對"; for (let i = 1; i < parts.length; i += 2) { try { katex.renderToString(parts[i], { throwOnError: true, strict: "error" }); } catch (e) { return e.message; } } return ""; };
 const ids = new Set(), rows = [];
 B.CARDS.forEach(c => { [c.title, ...c.pts].forEach(t => { const e = texErr(t); if (e) err(c.id, "卡片", e); }); try { katex.renderToString(c.tex, { throwOnError: true, displayMode: true }); } catch (e) { err(c.id, "卡片公式", e.message); } });
 for (const g of B.G) {
@@ -78,6 +78,18 @@ rows.forEach(([c, id, n, r]) => console.log(c.padEnd(5), id.padEnd(15), String(n
 B.CH.forEach(c => { if (!B.SUBJ.some(x => x.id === c.sub && x.plan.some(p => p[0] === c.id))) err(c.id, "-", `章節沒有放進筆記本：sub="${c.sub}"，或筆記本的 plan 沒有這章`); });
 B.CH.forEach(c => { const n = B.G.filter(g => g.ch === c.id).length; if (n < 6) warn.push(`${c.id} ${c.name} 只有 ${n} 個模板，規則要求至少 6 個`); });
 warn.forEach(w => console.log("⚠ " + w));
+/* E. 計算題模式：輸入正解或陷阱的數字，要判成對應的選項；各種寫法都讀得懂 */
+{ let n = 0;
+  for (const g of B.G) for (let s = 1; s <= 60; s++) {
+    const b = B.build(g.id, s * 2654435761 % 2 ** 31), u = B.unitOf(b); if (u === null) continue; n++;
+    b.o.forEach((o, i) => { if (typeof o[1] !== "number" || b.o.some((q, j) => j !== i && Math.abs(q[1] - o[1]) <= 0.05 * Math.abs(o[1]))) return; const t = B.num(o[1]).replace("\\times10^{", "e").replace("}", "");
+      const got = B.judge(b, B.readNum(t)); if (got !== i) err(g.id, "計算題", `輸入 ${t} 判成第 ${got} 個，應該是第 ${i} 個`); });
+    if (B.judge(b, b.o[0][1] * 1.5) === 0) err(g.id, "計算題", "差 50% 也算對");
+    if (/[\u4e00-\u9fff]/.test(u) && !/\\text\{/.test(u)) err(g.id, "計算題", "單位裡有中文：" + u);
+  }
+  const cases = [["2.5", "", 2.5], ["2.5e-4", "", 2.5e-4], ["2.5*10^-4", "", 2.5e-4], ["2.5×10^(−4)", "", 2.5e-4], ["2.5", "-4", 2.5e-4], ["-3.2E5", "", -3.2e5], [".5", "", 0.5], ["1/3", "", 1 / 3], ["1,000", "", 1000], ["abc", "", NaN], ["2.5", "x", NaN], ["", "", NaN]];
+  cases.forEach(([a, e, v]) => { const r = B.readNum(a, e); if (!(isNaN(v) ? isNaN(r) : Math.abs(r - v) <= 1e-12 * Math.abs(v))) err("readNum", a + "|" + e, `讀成 ${r}`); });
+  calcN = n; }
 /* D. 模擬考：每章各出 per 題、不重複、同一週結果固定 */
 { const chs = B.CH.map(c => c.id), st = {};
   for (let w = 0; w < 30; w++) for (const per of [2, 3, 5]) {
@@ -89,5 +101,5 @@ warn.forEach(w => console.log("⚠ " + w));
       if (got.some(x => B.GM[x.id].ch !== ch)) err("exam", key, ch + " 混到別章的題目"); });
     ex.forEach((x, i) => { B.build(x.id, x.s); if (i % 3 === 0) B.record(st, x.id, i % 2 === 0, key, w); });
   } }
-console.log(`\n${B.SUBJ.length} 本筆記本、${B.CH.length} 章、${B.G.length} 個模板，各跑 ${N} 組；選題模擬 120 天、模擬考 30 週（單日錯題最多 ${maxWeak} 題）：${fail ? fail + " 個錯誤" : "全部通過"}`);
+console.log(`\n${B.SUBJ.length} 本筆記本、${B.CH.length} 章、${B.G.length} 個模板，各跑 ${N} 組；選題模擬 120 天、模擬考 30 週（單日錯題最多 ${maxWeak} 題）：${fail ? fail + " 個錯誤" : "全部通過"}（可用計算題作答的題目 ${calcN} 組）`);
 process.exit(fail ? 1 : 0);

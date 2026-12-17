@@ -85,6 +85,36 @@ function pick(pool, st, date, n = 8) {
 function exam(chs, st, key, per) {
   return chs.flatMap(ch => pick(G.filter(g => g.ch === ch), st, key + ch, per).map(x => ({ id: x.id, s: x.s, ch })));
 }
+/* ===== 計算題模式 ===== */
+/* 可以輸入數字作答的題目：正解是數字，選項文字是「數字＋單位」；回傳單位（KaTeX 字串，可能是空的），不行就回傳 null */
+function unitOf(b) {
+  const t = b.o[0][0], v = b.o[0][1];
+  if (typeof v !== "number") return null;
+  /* 有別的選項和正解差不到 5%，輸入數字分不出來，就維持選擇題 */
+  if (b.o.some((o, i) => i && typeof o[1] === "number" && Math.abs(o[1] - v) <= 0.05 * Math.max(Math.abs(o[1]), Math.abs(v)))) return null;
+  const pre = "$" + num(v); if (!t.startsWith(pre)) return null;
+  const rest = t.slice(pre.length);
+  if (rest === "$") return "";
+  return /^\\,[^$，；]*\$$/.test(rest) ? "$" + rest.slice(2) : null;
+}
+/* 讀數字：2.5、-3e-4、2.5*10^-4、2.5×10^(−4)、1/3；ex 是另外填的 10 的次方 */
+function readNum(a, ex) {
+  a = String(a || "").trim().replace(/[×xX＊]/g, "*").replace(/[−–—－]/g, "-").replace(/[，,]/g, "").replace(/\s+/g, "").replace(/．/g, ".");
+  ex = String(ex || "").trim().replace(/[−–—－]/g, "-").replace(/\s+/g, "");
+  if (!a) return NaN;
+  let m = a.match(/^([+-]?(?:\d+\.?\d*|\.\d+))(?:e([+-]?\d+)|\*10\^\(?([+-]?\d+)\)?)?$/i), v;
+  if (m) v = +m[1] * 10 ** +(m[2] || m[3] || 0);
+  else if ((m = a.match(/^([+-]?\d+\.?\d*)\/(\d+\.?\d*)$/))) v = +m[1] / +m[2];
+  else return NaN;
+  if (ex) { if (!/^[+-]?\d+$/.test(ex)) return NaN; v *= 10 ** +ex; }
+  return v;
+}
+/* 對答案：最接近的選項在 2% 以內就算選了它（正解 0、陷阱 1–3），都不像就是 -1 */
+function judge(b, x) {
+  let best = -1, be = 0.02;
+  b.o.forEach((o, i) => { const v = o[1]; if (typeof v !== "number") return; const e = v === 0 ? (x === 0 ? 0 : 1) : Math.abs(x - v) / Math.abs(v); if (e <= be) { be = e; best = i; } });
+  return best;
+}
 /* 記錄作答：答錯 need=2；答對 need-1，但同一天最多算一次（避免當天重練馬上洗掉錯題） */
 function record(st, id, ok, date, now) {
   const c = st[id] || (st[id] = { need: 0, t: 0 });
@@ -93,6 +123,6 @@ function record(st, id, ok, date, now) {
   c.t = now;
   return c;
 }
-return { record, R, num, mul, qs, add, subject, SUBJ, CH, CARDS, G, GM, rng, hash, distinct, build, pick, exam };
+return { record, R, num, mul, qs, add, subject, SUBJ, CH, CARDS, G, GM, rng, hash, distinct, build, pick, exam, unitOf, readNum, judge };
 })();
 if (typeof module !== "undefined") module.exports = BANK;

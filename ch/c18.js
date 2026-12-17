@@ -70,7 +70,7 @@ templates: [
   w:[R`取半徑 $r$ 的圓形安培迴路：$B\cdot2\pi r=\mu_0NI$。`,R`$B=\dfrac{\mu_0NI}{2\pi r}=${num(B)}\,\mathrm T$；不在環內的地方 $B=0$。`]};}
  const L=pick([10,20,25,50,100,200]),B=MU*N/(L/100)*I;return{p:{ty,N,I,L},q:R`長 $${L}\,\mathrm{cm}$、共 $${N}$ 匝的細長螺線管通以 $${I}\,\mathrm A$，管內中央的磁場多大？`,
   o:[[D(B),B],[D(MU*N*I),MU*N*I,"忘了除以長度；n 是每公尺的匝數。"],[D(B*100),B*100,"長度 cm 沒有換成 m（n 差了 100 倍）。"],[D(B/2),B/2,"用了管口的磁場（中央的一半）。"]],
-  w:[R`$n=\dfrac{N}{L}=\dfrac{${N}}{${L/100}}=${num(N/(L/100))}\,\mathrm{匝/m}$。`,R`$B=\mu_0nI=4\pi\times10^{-7}\times${num(N/(L/100))}\times${I}=${num(B)}\,\mathrm T$（台聯大例 24）。`]};}},
+  w:[R`$n=\dfrac{N}{L}=\dfrac{${N}}{${L/100}}=${num(N/(L/100))}\,\text{ 匝/m}$。`,R`$B=\mu_0nI=4\pi\times10^{-7}\times${num(N/(L/100))}\times${I}=${num(B)}\,\mathrm T$（台聯大例 24）。`]};}},
 {id:"c18_inside", card:"c18c5", name:"實心導線內外的磁場", ans:p=>p.r<p.R?MU*p.I*p.r/(2*PI*(p.R/1000)**2)/1000:MU*p.I/(2*PI*p.r/1000), gen:(k,pick)=>{const Rr=pick([2,4,5,8,10]),I=pick([2,5,10,20,50]),inn=k(0,1),r=inn?pick([1,2,3,4,5,6,8].filter(x=>x<Rr)):Rr+pick([1,2,5,10]),U=R`\,\mathrm T`,D=x=>R`$${num(x)}${U}$`;
  const Bin=MU*I*r/(2*PI*(Rr/1000)**2)/1000,Bout=MU*I/(2*PI*r/1000);return{p:{R:Rr,I,r},
  q:R`半徑 $${Rr}\,\mathrm{mm}$ 的長直實心導線，電流 $${I}\,\mathrm A$ 均勻分布在截面上。距中心軸 $${r}\,\mathrm{mm}$ 處的磁場多大？`,

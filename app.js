@@ -11,7 +11,7 @@ const chOf = sid => B.CH.filter(c => c.sub === sid);
 /* 狀態：learned 已學章節、st 各觀念的錯題與最近考試時間、days 各筆記本今天的 8 題、extras 重練、
    hists 各筆記本每日成績、stat 各章答對、cards 重點卡燈號、tr 各觀念踩過的陷阱 {id:{錯因:次數}} */
 const KEY = "phys-daily8-v1";
-let S = { learned: {}, st: {}, days: {}, extras: {}, hists: {}, stat: {}, cards: {}, tr: {}, exam: null, examX: null, exams: [], exN: 3, exOff: {}, flash: null };
+let S = { learned: {}, st: {}, days: {}, extras: {}, hists: {}, stat: {}, cards: {}, tr: {}, exam: null, examX: null, exams: [], exN: 3, exOff: {}, flash: null, calc: false, log: [], goals: [], bak: "" };
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.st) S = Object.assign(S, o); } catch (e) {}
 /* 舊版只有一本（電磁學）：搬進 days/hists */
 if (S.day) { S.days.em = S.days.em || S.day; delete S.day; }
@@ -63,7 +63,12 @@ function home() {
   const nc = B.CARDS.filter(c => isLearned(c.ch)).length, nr = B.CARDS.filter(c => isLearned(c.ch) && lv(c.id) === "r").length;
   const flS = F && F.ids.length ? (F.i >= F.ids.length ? "今天翻完了" : `今天翻到 ${F.i} / ${F.ids.length}`) : "今天還沒翻";
   const card = (t, sub, a, b) => `<button class="tool" data-tool="${t}" style="--c:${TOOLS[t].c};--cd:${TOOLS[t].cd}"><b>${TOOLS[t].name}</b><span>${sub}</span><span class="bs"><span>${a}</span><span>${b}</span></span></button>`;
-  $("tools").innerHTML = card("exam", "每個已學章節各出幾題，交卷後一起檢討", exS, `${exChs().length} 章`) + card("flash", "每天把所有重點卡翻一輪，不熟的抽題考", flS, `${nc} 張卡${nr ? `・不熟 ${nr}` : ""}`);
+  const lu = S.log.filter(e => !e.done).length, bd = S.bak ? -daysTo(S.bak) : null, used = Object.keys(S.st).length || S.log.length;
+  $("tools").innerHTML = card("exam", "每個已學章節各出幾題，交卷後一起檢討", exS, `${exChs().length} 章`) + card("flash", "每天把所有重點卡翻一輪，不熟的抽題考", flS, `${nc} 張卡${nr ? `・不熟 ${nr}` : ""}`)
+    + card("log", "記下習題、考古題的錯題，看哪章錯最多", S.log.length ? `還沒訂正 ${lu} 題` : "還沒有錯題", `共 ${S.log.length} 題`)
+    + card("set", "考試倒數、作答方式、備份紀錄", bd === null ? (used ? "⚠ 還沒備份過" : "還沒備份過") : bd > 7 ? `⚠ ${bd} 天沒備份了` : `${bd ? bd + " 天前" : "今天"}備份過`, S.calc ? "計算題模式" : "選擇題模式");
+  const gs = S.goals.filter(x => daysTo(x.d) >= 0).sort((a, b) => a.d < b.d ? -1 : 1);
+  $("cdn").innerHTML = gs.length ? `<span>距離 <b>${esc(gs[0].n)}</b> 還有</span> <b class="big">${daysTo(gs[0].d)}</b> <span>天</span>${gs.slice(1).map(x => `<small>${esc(x.n)} ${daysTo(x.d)} 天</small>`).join("")}` : `<button class="mini" data-tool="set">設定考試日期，開始倒數</button>`;
 }
 
 /* 每日 8 題 */
@@ -83,21 +88,24 @@ function draw() {
   if (!D.items.length) { $("test").innerHTML = `<div class="quiz"><p>${chOf(sid).length ? "還沒有勾選已學完的章節。到「章節與成績」勾選後就能出題。" : "這本筆記本的講義還沒上傳，上傳後就會有題目。"}</p></div>`; return; }
   const dots = `<div class="dots" aria-hidden="true">${D.items.map((x, j) => `<i class="${x.p === 0 ? "ok" : x.p !== undefined ? "no" : j === D.i ? "now" : ""}"></i>`).join("")}</div>`;
   if (!it) { finish(D, dots); return; }
-  const g = B.GM[it.id], b = B.build(it.id, it.s), ans = it.p !== undefined;
+  const g = B.GM[it.id], b = B.build(it.id, it.s), ans = it.p !== undefined, u = unitOf(b), calc = ans ? it.va !== undefined : S.calc && u !== null;
   $("test").innerHTML = `<div class="quiz"><div class="qh"><span>${S.extras[sid] ? "換數字重練" : "每日 8 題"}</span><span>第 ${D.i + 1} / ${D.items.length} 題</span></div>${dots}
 <div class="tag"><span class="lamp">${esc(CHN[g.ch])}</span>${it.weak ? `<span class="lamp r">之前錯過・還要連續答對 ${(S.st[it.id] || {}).need || 0} 次</span>` : ""}</div>
+${ans ? "" : modeRow()}${!ans && S.calc && u === null ? `<p class="mute" style="margin:-4px 0 10px;font-size:14px">這題的答案不是單一數字，用選擇題作答。</p>` : ""}
 <p class="tq">${mix(b.q)}</p>
-<div class="opts">${b.ix.map(i => `<button data-pick="${i}" ${ans ? "disabled" : ""} class="${ans ? (i === 0 ? "ok" : i === it.p ? "no" : "") : ""}"><span>${mix(b.o[i][0])}</span>${ans ? (i === 0 ? "<b>正確答案</b>" : i === it.p ? "<b>你選的</b>" : "") : ""}</button>`).join("")}</div>
+${calc ? (ans ? `<div class="cres ${it.p === 0 ? "ok" : "no"}"><span>你的答案：${showNum(it)} ${u ? mix(u) : ""}</span><b>${it.p === 0 ? "正確" : "不對"}</b></div><p style="margin:10px 0 0"><b>正確答案：</b>${mix(b.o[0][0])}</p>`
+    : calcBox(u, it, "cq") + `<p id="cqMsg" class="trap" hidden></p><button id="cqGo" class="main" style="width:100%;margin-top:12px">送出答案</button>`)
+  : `<div class="opts">${b.ix.map(i => `<button data-pick="${i}" ${ans ? "disabled" : ""} class="${ans ? (i === 0 ? "ok" : i === it.p ? "no" : "") : ""}"><span>${mix(b.o[i][0])}</span>${ans ? (i === 0 ? "<b>正確答案</b>" : i === it.p ? "<b>你選的</b>" : "") : ""}</button>`).join("")}</div>`}
 ${ans ? `<div class="why" role="status"><b>${it.p === 0 ? "答對了。再看一次步驟：" : "答錯了，一步一步看："}</b>
-${it.p ? `<p class="trap">你選的 ${mix(b.o[it.p][0])}：${mix(b.o[it.p][2])}</p>` : ""}
-<ol>${b.w.map(x => `<li>${mix(x)}</li>`).join("")}</ol>${it.p ? `<p class="mute" style="margin-top:8px">重點卡「${esc(cardOf(g).title)}」已標成不熟，這個陷阱也記到「常見陷阱」了。</p>` : ""}</div>
+${it.p > 0 ? `<p class="trap">${calc ? "你算出來的數字剛好是這個常見錯誤" : "你選的"} ${mix(b.o[it.p][0])}：${mix(b.o[it.p][2])}</p>` : it.p < 0 ? `<p class="trap">你的數字不像常見的錯法，對照下面的步驟找找看哪裡算錯。</p>` : ""}
+<ol>${b.w.map(x => `<li>${mix(x)}</li>`).join("")}</ol>${it.p ? `<p class="mute" style="margin-top:8px">重點卡「${esc(cardOf(g).title)}」已標成不熟${it.p > 0 ? "，這個陷阱也記到「常見陷阱」了" : ""}。</p>` : ""}</div>${calc ? rubric(it, "d:" + D.i) : ""}
 <button id="next" class="main" style="width:100%">${D.i + 1 < D.items.length ? "下一題" : "看結果"}</button>` : ""}</div>`;
 }
 const cardOf = g => B.CARDS.find(c => c.id === g.card) || { title: g.name };
 function finish(D, dots) {
   const sid = V.sid, bad = D.items.filter(x => x.p !== 0), n = D.items.length - bad.length;
   $("test").innerHTML = `<div class="quiz"><div class="qh"><span>${S.extras[sid] ? "重練完成" : "今天的 8 題完成"}</span></div>${dots}
-<p class="score">${n} / ${D.items.length}</p>
+<p class="score">${n} / ${D.items.length}</p>${(() => { const c = D.items.filter(x => x.va !== undefined); return c.length ? `<p style="font-weight:700;margin-bottom:10px">計算題閱卷分數 ${c.reduce((a, x) => a + rbScore(x), 0)} / ${c.length * 10}</p>` : ""; })()}
 ${bad.length ? `<p>答錯的觀念：</p><ul class="wrong">${bad.map(x => { const g = B.GM[x.id]; return `<li>${esc(g.name)} <span class="mute">（${esc(CHN[g.ch])}）</span></li>`; }).join("")}</ul>
 <p class="mute" style="margin-bottom:14px">這些觀念要在之後連續答對 2 次才會移出錯題，同一天只算一次。</p>` : `<p style="margin-bottom:14px">全部答對。</p>`}
 <div class="row">${bad.length ? `<button id="redoBad" class="main">換數字重練錯的 ${bad.length} 題</button>` : ""}<button id="redoAll">整份換數字再做一次</button>${S.extras[sid] ? `<button id="back">回到今天的結果</button>` : ""}</div></div>`;
@@ -108,7 +116,7 @@ function answer(p) {
   B.record(S.st, it.id, ok, d, Date.now());
   if (!ok) {
     S.cards[g.card] = { v: "r", t: Date.now() };
-    const why = B.build(it.id, it.s).o[p][2], t = S.tr[it.id] || (S.tr[it.id] = {}); t[why] = (t[why] || 0) + 1;
+    if (p > 0) { const why = B.build(it.id, it.s).o[p][2], t = S.tr[it.id] || (S.tr[it.id] = {}); t[why] = (t[why] || 0) + 1; }
   }
   if (!S.extras[sid]) {
     const s = S.stat[g.ch] || (S.stat[g.ch] = { n: 0, ok: 0 }); s.n++; if (ok) s.ok++;
@@ -116,6 +124,11 @@ function answer(p) {
   }
   save(); draw();
   const nx = $("next"); if (nx) nx.focus({ preventScroll: true });
+}
+function calcGo() {
+  const D = cur(V.sid), it = D.items[D.i], b = B.build(it.id, it.s), a = $("cqA").value, e = $("cqE").value, x = readNum(a, e);
+  if (!isFinite(x)) { const m = $("cqMsg"); m.hidden = false; m.textContent = "看不懂這個數字。例：2.5，或在次方填 -4 表示 2.5×10⁻⁴；也可以直接打 2.5e-4。"; return; }
+  it.va = a.trim(); it.ve = e.trim(); answer(judge(b, x));
 }
 const redo = (sid, ids) => { S.extras[sid] = { d: today(), i: 0, items: ids.map(id => ({ id, s: Math.floor(Math.random() * 2 ** 31), weak: ((S.st[id] || {}).need || 0) > 0 })) }; save(); go(sid, "quiz"); };
 
@@ -170,7 +183,7 @@ function stats() {
     const c = B.CH.find(x => x.id === id);
     if (!c) return `<div class="ch off"><div><b>${esc(nm)}</b> <small>講義待上傳</small></div></div>`;
     const on = isLearned(id), st = S.stat[id], n = B.G.filter(g => g.ch === id).length, pc = st && st.n ? Math.round(st.ok / st.n * 100) : null;
-    return `<div class="ch ${on ? "" : "off"}"><div><b>${esc(c.name)}</b> <small>${n} 個出題模板</small></div>
+    return `<div class="ch ${on ? "" : "off"}"><div><b>${esc(c.name)}</b> <small>${n} 個出題模板${S.log.filter(e => e.ch === id).length ? `・錯題本 ${S.log.filter(e => e.ch === id).length} 題` : ""}</small></div>
 <button data-learn="${id}" aria-pressed="${on}">${on ? "已學完" : "還沒學"}</button>
 <div class="acc"><span><i style="width:${pc || 0}%"></i></span><span>${pc === null ? "還沒做過" : `答對率 ${pc}%（${st.ok}/${st.n}）`}</span></div></div>`;
   }).join("")}</div>
@@ -180,7 +193,7 @@ function stats() {
 }
 
 /* ===== 全科複習：每週模擬考、重點卡快速翻閱（#exam、#flash） ===== */
-const TOOLS = { exam: { name: "每週模擬考", c: "#9be7c4", cd: "#123a2a" }, flash: { name: "重點卡快速翻閱", c: "#a7c7ff", cd: "#14264a" } };
+const TOOLS = { exam: { name: "每週模擬考", c: "#9be7c4", cd: "#123a2a" }, flash: { name: "重點卡快速翻閱", c: "#a7c7ff", cd: "#14264a" }, log: { name: "錯題本", c: "#ffcc80", cd: "#4a3010" }, set: { name: "設定與備份", c: "#e4e1d6", cd: "#2c2a24" } };
 const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 /* 這週的星期一 */
 const weekOf = d => { const x = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return ymd(x); };
@@ -200,7 +213,7 @@ function toolView() {
   const t = TOOLS[V.tool];
   document.documentElement.style.setProperty("--c", t.c); document.documentElement.style.setProperty("--cd", t.cd);
   $("tName").textContent = t.name;
-  if (V.tool === "exam") exView(); else flView();
+  ({ exam: exView, flash: flView, log: logView, set: setView })[V.tool]();
 }
 
 /* 每週模擬考 */
@@ -217,18 +230,19 @@ function exIntro(w) {
 <p class="mute">平日在各筆記本做每日 8 題，每週考一次全範圍。作答時不會公布答案，交卷後一起檢討；答錯的觀念一樣會加入錯題，重點卡也會標成不熟。</p>
 <h3>範圍</h3><div class="chs">${B.SUBJ.map(s => { const ids = learnedOf(s), on = !S.exOff[s.id];
     return `<div class="ch ${on && ids.length ? "" : "off"}"><div><b>${esc(s.name)}</b> <small>${ids.length ? ids.map(id => esc(CHN[id].split(" ")[0])).join("、") : "還沒有已學完的章節"}</small></div><button data-exsub="${s.id}" aria-pressed="${on && !!ids.length}" ${ids.length ? "" : "disabled"}>${on ? "要考" : "不考"}</button></div>`; }).join("")}</div>
+<h3>作答方式</h3>${modeRow()}
 <h3>每章題數</h3><div class="row">${[2, 3, 4, 5].map(k => `<button data-exn="${k}" aria-pressed="${S.exN === k}">${k} 題</button>`).join("")}</div>
 <p style="margin:18px 0 14px;font-weight:700">共 ${chs.length} 章、${n} 題・建議 ${n * 3} 分鐘內寫完</p>
 <button id="exStart" class="main" style="width:100%" ${n ? "" : "disabled"}>開始考試</button></div>`;
   $("tMore").innerHTML = exHist();
 }
 function exRun(E) {
-  const it = E.items[E.i], g = B.GM[it.id], b = B.build(it.id, it.s), left = E.items.filter(x => x.p === undefined).length;
+  const it = E.items[E.i], g = B.GM[it.id], b = B.build(it.id, it.s), left = E.items.filter(x => x.p === undefined).length, u = unitOf(b), calc = E.calc && u !== null;
   $("tBody").innerHTML = `<div class="quiz"><div class="qh"><span>${E.practice ? "練習卷" : "模擬考"}・第 ${E.i + 1} / ${E.items.length} 題</span><span id="clock" aria-label="已用時間">${clock(E.sec)}</span></div>
 <div class="qnav">${E.items.map((x, j) => `<button data-exgo="${j}" class="${x.p !== undefined ? "done" : ""}" aria-current="${j === E.i}" aria-label="第 ${j + 1} 題${x.p !== undefined ? "，已作答" : ""}">${j + 1}</button>`).join("")}</div>
 <div class="tag"><span class="lamp">${esc(subOfCh(g.ch).name)}・${esc(CHN[g.ch])}</span></div>
 <p class="tq">${mix(b.q)}</p>
-<div class="opts">${b.ix.map((i, j) => `<button data-exp="${i}" aria-pressed="${it.p === i}"><span>${"ABCD"[j]}.&nbsp; ${mix(b.o[i][0])}</span></button>`).join("")}</div>
+${calc ? calcBox(u, it, "xq") + `<p id="xqMsg" class="mute" style="font-size:14px;margin-top:6px">交卷前都可以改；交卷後才會公布答案。</p>` : `<div class="opts">${b.ix.map((i, j) => `<button data-exp="${i}" aria-pressed="${it.p === i}"><span>${"ABCD"[j]}.&nbsp; ${mix(b.o[i][0])}</span></button>`).join("")}</div>`}
 <div class="row" style="margin-top:16px"><button id="exPrev" ${E.i ? "" : "disabled"}>上一題</button><button id="exNext" class="main" ${E.i + 1 < E.items.length ? "" : "disabled"}>下一題</button></div>
 <div class="subm">${sure && left ? `<p class="trap" style="margin:0 0 10px">還有 ${left} 題沒作答，沒作答的算錯。確定要交卷嗎？</p>` : ""}
 <div class="row"><button id="exSubmit" class="${left && !sure ? "" : "main"}">${sure && left ? "確定交卷" : left ? `交卷（還有 ${left} 題沒作答）` : "交卷"}</button>${E.practice ? `<button id="exQuit">放棄練習卷</button>` : ""}</div></div></div>`;
@@ -238,14 +252,14 @@ function exResult(E) {
   const per = {}; E.items.forEach(x => { const p = per[x.ch] || (per[x.ch] = [0, 0]); p[1]++; if (x.p === 0) p[0]++; });
   const all = E.items.map((x, j) => [x, j]), bad = all.filter(([x]) => x.p !== 0), n = all.length - bad.length, show = showAll ? all : bad;
   $("tBody").innerHTML = `<div class="quiz"><div class="qh"><span>${E.practice ? "練習卷" : "模擬考"}・已交卷</span><span>用時 ${clock(E.sec)}</span></div>
-<p class="score">${n} / ${all.length}</p><p style="font-weight:700;margin-bottom:14px">答對 ${Math.round(n / all.length * 100)}%</p>
+<p class="score">${n} / ${all.length}</p><p style="font-weight:700;margin-bottom:14px">答對 ${Math.round(n / all.length * 100)}%${(() => { const c = E.items.filter(x => x.va !== undefined); return c.length ? `・計算題閱卷分數 ${c.reduce((a, x) => a + rbScore(x), 0)} / ${c.length * 10}（在下面的檢討裡勾選步驟分）` : ""; })()}</p>
 <div class="chs">${Object.entries(per).map(([ch, [o, t]]) => `<div class="ch"><div><b>${esc(CHN[ch])}</b> <small>${esc(subOfCh(ch).name)}</small></div><span style="font-weight:700;font-variant-numeric:tabular-nums">${o} / ${t}</span><div class="acc"><span><i style="width:${o / t * 100}%"></i></span></div></div>`).join("")}</div>
 <div class="row" style="margin-top:18px">${bad.length ? `<button id="exRedo" class="main">換數字重練錯的 ${bad.length} 題</button>` : ""}<button id="exAgain">再考一份練習卷（不計成績）</button>${E.practice ? `<button id="exBack">回到本週模擬考</button>` : ""}</div></div>`;
   $("tMore").innerHTML = `<div class="top" style="margin-bottom:6px"><h2>檢討</h2><div class="row"><button data-exall="0" aria-pressed="${!showAll}">只看答錯</button><button data-exall="1" aria-pressed="${showAll}">全部題目</button></div></div>
 ${show.length ? show.map(([x, j]) => { const b = B.build(x.id, x.s), g = B.GM[x.id];
     return `<article class="rev ${x.p === 0 ? "" : "bad"}"><div class="tag"><b>第 ${j + 1} 題</b><span class="lamp ${x.p === 0 ? "g" : "r"}">${x.p === 0 ? "答對" : x.p === undefined ? "沒作答" : "答錯"}</span><span class="lamp">${esc(CHN[g.ch])}・${esc(g.name)}</span></div>
-<p class="tq">${mix(b.q)}</p>${x.p ? `<p class="trap">你選的 ${mix(b.o[x.p][0])}：${mix(b.o[x.p][2])}</p>` : ""}
-<p style="margin:8px 0"><b>正確答案：</b>${mix(b.o[0][0])}</p><ol>${b.w.map(s => `<li>${mix(s)}</li>`).join("")}</ol></article>`; }).join("") : `<p class="mute">全部答對，沒有要檢討的題目。</p>`}
+<p class="tq">${mix(b.q)}</p>${x.va !== undefined ? `<p><b>你的答案：</b>${showNum(x)} ${mix(unitOf(b) || "")}</p>` : ""}${x.p > 0 ? `<p class="trap">${x.va !== undefined ? "你的數字剛好是這個常見錯誤" : "你選的"} ${mix(b.o[x.p][0])}：${mix(b.o[x.p][2])}</p>` : ""}
+<p style="margin:8px 0"><b>正確答案：</b>${mix(b.o[0][0])}</p><ol>${b.w.map(s => `<li>${mix(s)}</li>`).join("")}</ol>${x.va !== undefined ? rubric(x, "e:" + j) : ""}</article>`; }).join("") : `<p class="mute">全部答對，沒有要檢討的題目。</p>`}
 ${E.practice ? "" : exHist()}`;
 }
 function exHist() {
@@ -254,8 +268,8 @@ function exHist() {
 <div class="days">${h.map(x => `<div><span>${Math.round(x.n / x.of * 100)}</span><i style="height:${x.n / x.of * 85}%"></i></div>`).join("")}</div>
 <div class="dl">${h.map(x => `<span>${md(x.w)}</span>`).join("")}</div>` : `<p class="mute">考完第一次後，每週成績會記在這裡。</p>`}`;
 }
-function exStart() { const w = weekOf(today()); S.exam = { w, items: B.exam(exChs(), S.st, w, S.exN), i: 0, sec: 0, last: Date.now(), done: false }; sure = false; save(); exView(); window.scrollTo(0, 0); }
-function exPractice(items) { S.examX = { w: weekOf(today()), practice: true, items, i: 0, sec: 0, last: Date.now(), done: false }; sure = false; showAll = false; save(); goT("exam"); window.scrollTo(0, 0); }
+function exStart() { const w = weekOf(today()); S.exam = { w, calc: !!S.calc, items: B.exam(exChs(), S.st, w, S.exN), i: 0, sec: 0, last: Date.now(), done: false }; sure = false; save(); exView(); window.scrollTo(0, 0); }
+function exPractice(items) { S.examX = { w: weekOf(today()), practice: true, calc: !!S.calc, items, i: 0, sec: 0, last: Date.now(), done: false }; sure = false; showAll = false; save(); goT("exam"); window.scrollTo(0, 0); }
 function exSubmit() {
   const E = curE(), left = E.items.filter(x => x.p === undefined).length;
   if (left && !sure) { sure = true; exView(); return; }
@@ -263,7 +277,7 @@ function exSubmit() {
   const d = today(), now = Date.now();
   E.items.forEach(x => {
     const g = B.GM[x.id], ok = x.p === 0; B.record(S.st, x.id, ok, d, now);
-    if (!ok) { S.cards[g.card] = { v: "r", t: now }; if (x.p) { const why = B.build(x.id, x.s).o[x.p][2], t = S.tr[x.id] || (S.tr[x.id] = {}); t[why] = (t[why] || 0) + 1; } }
+    if (!ok) { S.cards[g.card] = { v: "r", t: now }; if (x.p > 0) { const why = B.build(x.id, x.s).o[x.p][2], t = S.tr[x.id] || (S.tr[x.id] = {}); t[why] = (t[why] || 0) + 1; } }
     if (!E.practice) { const s = S.stat[g.ch] || (S.stat[g.ch] = { n: 0, ok: 0 }); s.n++; if (ok) s.ok++; }
   });
   if (!E.practice) S.exams = S.exams.filter(x => x.w !== E.w).concat({ w: E.w, d, n: E.items.filter(x => x.p === 0).length, of: E.items.length, sec: Math.round(E.sec) }).slice(-52);
@@ -313,6 +327,106 @@ function flQuiz() {
   if (items.length) exPractice(items.slice(0, 20));
 }
 
+/* ===== 計算題模式：輸入數字作答，閱卷式評分 ===== */
+const { unitOf, readNum, judge } = B;
+const showNum = it => `${esc(it.va)}${it.ve ? ` × 10^${esc(it.ve)}` : ""}`;
+const RB = [["觀念與公式", 4, "寫出正確的定律或公式（對照解答第 1 步）"], ["代入與單位換算", 3, "數字代入正確，單位都換成 SI"], ["最後答案", 3, "數值在 2% 以內（系統判斷）"]];
+const rbScore = it => (it.rb && it.rb[0] ? 4 : 0) + (it.rb && it.rb[1] ? 3 : 0) + (it.p === 0 ? 3 : 0);
+function rubric(it, key) {
+  return `<div class="rub"><div class="rh"><b>閱卷評分：對照解答，自己勾</b><span class="rsc">${rbScore(it)} / 10 分</span></div>
+${RB.map(([n, pt, d], k) => `<label class="rrow"><input type="checkbox" data-rb="${key}" data-k="${k}" ${k === 2 ? "disabled" : ""} ${(k < 2 ? it.rb && it.rb[k] : it.p === 0) ? "checked" : ""}><span><b>${n}（${pt} 分）</b><span class="mute">${d}</span></span></label>`).join("")}
+<p class="mute" style="font-size:14px">像閱卷老師一樣給部分分數：答案錯了，公式和代入對了一樣有分。</p></div>`;
+}
+const calcBox = (u, it, pre) => `<div class="calc"><label><span class="mute">你的答案</span><input id="${pre}A" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例：2.5 或 -3.2e-4" value="${esc(it.va || "")}"></label>
+<span class="x10">× 10^</span><label><span class="mute">次方（可空白）</span><input id="${pre}E" class="ex" inputmode="text" autocomplete="off" placeholder="-4" value="${esc(it.ve || "")}"></label>${u ? `<span class="unit">${mix(u)}</span>` : ""}</div>`;
+const modeRow = () => `<div class="mode"><span>作答方式</span><button data-calc="0" aria-pressed="${!S.calc}">選擇題</button><button data-calc="1" aria-pressed="${!!S.calc}">計算題（輸入數字）</button></div>`;
+
+/* ===== 錯題本：記下習題、考古題的錯題（照片存在 IndexedDB） ===== */
+const IDB = (() => {
+  let p; const db = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open("phys-notebook", 1); r.onupgradeneeded = () => r.result.createObjectStore("img"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = (m, f) => db().then(d => new Promise((res, rej) => { const t = d.transaction("img", m), q = f(t.objectStore("img")); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+  return { get: k => tx("readonly", s => s.get(k)), put: (k, v) => tx("readwrite", s => s.put(v, k)), del: k => tx("readwrite", s => s.delete(k)) };
+})();
+const TAGS = ["觀念不懂", "公式記錯", "計算錯誤", "單位換算", "看錯題目", "時間不夠"];
+const allChs = () => B.SUBJ.flatMap(s => s.plan.map(([id, nm]) => ({ id, nm, sub: s.name })));
+const chName = id => (allChs().find(c => c.id === id) || { nm: "其他" }).nm;
+let logF = { only: false, ch: "" }, logPhoto = null, logDel = null;
+function shrink(file) {
+  return new Promise((res, rej) => { const fr = new FileReader(); fr.onerror = rej; fr.onload = () => { const im = new Image(); im.onerror = rej; im.onload = () => {
+    const k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", 0.72)); }; im.src = fr.result; }; fr.readAsDataURL(file); });
+}
+function logView() {
+  const L = S.log, by = {}; L.forEach(e => { const x = by[e.ch] || (by[e.ch] = [0, 0]); x[0]++; if (!e.done) x[1]++; });
+  const tg = {}; L.forEach(e => (e.tags || []).forEach(t => tg[t] = (tg[t] || 0) + 1));
+  const top = Object.entries(by).sort((a, b) => b[1][1] - a[1][1] || b[1][0] - a[1][0]), mx = Math.max(1, ...top.map(x => x[1][0]));
+  const list = L.filter(e => (!logF.only || !e.done) && (!logF.ch || e.ch === logF.ch)).slice().reverse();
+  $("tSub").textContent = L.length ? `共 ${L.length} 題・還沒訂正 ${L.filter(e => !e.done).length} 題` : "記下寫習題、考古題時錯的題目";
+  $("tBody").innerHTML = `<details class="quiz logf" ${L.length ? "" : "open"}><summary><b>＋ 新增一題錯題</b></summary>
+<label class="fl"><span>來源</span><input id="lgSrc" placeholder="例：112 台綜大 第 3 題、老師習題 18-23"></label>
+<label class="fl"><span>章節</span><select id="lgCh">${B.SUBJ.map(s => `<optgroup label="${esc(s.name)}">${s.plan.map(([id, nm]) => `<option value="${id}">${esc(nm)}</option>`).join("")}</optgroup>`).join("")}<option value="other">其他</option></select></label>
+<div class="fl"><span>錯在哪裡（可複選）</span><div class="row">${TAGS.map(t => `<button data-lgtag="${t}" aria-pressed="false">${t}</button>`).join("")}</div></div>
+<label class="fl"><span>筆記：正確的想法、下次要注意什麼</span><textarea id="lgNote" rows="3"></textarea></label>
+<div class="fl"><span>照片（題目或算式，可不放）</span><label class="filebtn">選照片或拍照<input id="lgImg" type="file" accept="image/*"></label><span id="lgImgS" class="mute">${logPhoto ? "已選一張照片" : ""}</span></div>
+<button id="lgSave" class="main" style="width:100%">存進錯題本</button></details>`;
+  $("tMore").innerHTML = L.length ? `<h2>哪一章錯最多</h2><p class="mute">長條是錯題數，深色是還沒訂正的。</p>
+<div class="lgbars">${top.map(([ch, [n, u]]) => `<div><span>${esc(chName(ch))}</span><span class="lb"><i style="width:${n / mx * 100}%"></i><i class="u" style="width:${u / mx * 100}%"></i></span><span>${u} / ${n}</span></div>`).join("")}</div>
+${Object.keys(tg).length ? `<p style="margin-top:10px"><b>錯誤類型：</b>${Object.entries(tg).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} ${n}`).join("・")}</p>` : ""}
+<div class="top" style="margin:28px 0 10px"><h2>錯題</h2><div class="row"><button data-lgonly="0" aria-pressed="${!logF.only}">全部</button><button data-lgonly="1" aria-pressed="${logF.only}">還沒訂正</button>
+<select id="lgFilt" aria-label="章節"><option value="">所有章節</option>${top.map(([ch]) => `<option value="${ch}" ${logF.ch === ch ? "selected" : ""}>${esc(chName(ch))}</option>`).join("")}</select></div></div>
+<div class="grid">${list.map(e => { const has = B.G.some(g => g.ch === e.ch && isLearned(g.ch));
+  return `<article class="lg ${e.done ? "ok" : ""}"><div class="th"><b>${esc(e.src || "（沒寫來源）")}</b><span class="lamp ${e.done ? "g" : "r"}">${e.done ? "已訂正" : "還沒訂正"}</span></div>
+<p class="mute">${esc(chName(e.ch))}・${md(e.d)}${e.again ? `・又錯 ${e.again} 次` : ""}${(e.tags || []).length ? "・" + e.tags.map(esc).join("、") : ""}</p>
+${e.note ? `<p style="white-space:pre-wrap;margin-top:6px">${esc(e.note)}</p>` : ""}${e.img ? `<img class="lgimg" data-img="${e.id}" alt="錯題照片">` : ""}
+<div class="row" style="margin-top:10px"><button class="mini" data-lgdone="${e.id}">${e.done ? "改回還沒訂正" : "訂正好了"}</button><button class="mini" data-lgagain="${e.id}">又錯一次</button>${has ? `<button class="mini" data-lgpr="${e.ch}">練這章的題目</button>` : ""}<button class="mini" data-lgdel="${e.id}">${logDel === e.id ? "確定刪除？" : "刪除"}</button></div></article>`; }).join("") || `<p class="mute">沒有符合的錯題。</p>`}</div>` : `<p class="note">寫老師的習題和歷屆試題時，錯的題目記在這裡。會依章節統計哪一章錯最多，也可以直接用那一章的題目練習。</p>`;
+  document.querySelectorAll("img[data-img]").forEach(im => IDB.get(im.dataset.img).then(u => { if (u) im.src = u; else im.remove(); }).catch(() => im.remove()));
+  const f = $("lgFilt"); if (f) f.onchange = () => { logF.ch = f.value; logView(); };
+  const fi = $("lgImg"); if (fi) fi.onchange = () => { const file = fi.files[0]; if (!file) return; $("lgImgS").textContent = "處理中…"; shrink(file).then(u => { logPhoto = u; $("lgImgS").textContent = "已選一張照片"; }).catch(() => { logPhoto = null; $("lgImgS").textContent = "這張照片讀不出來，換一張試試"; }); };
+}
+async function logSave() {
+  const id = "L" + Date.now().toString(36), tags = [...document.querySelectorAll("[data-lgtag][aria-pressed=true]")].map(b => b.dataset.lgtag);
+  const e = { id, d: today(), src: $("lgSrc").value.trim(), ch: $("lgCh").value, tags, note: $("lgNote").value.trim(), done: false, again: 0, img: false };
+  if (!e.src && !e.note && !logPhoto) { $("lgSrc").focus(); $("lgSrc").placeholder = "至少寫來源、筆記或放一張照片"; return; }
+  if (logPhoto) { try { await IDB.put(id, logPhoto); e.img = true; } catch (x) {} }
+  logPhoto = null; S.log.push(e); save(); logView();
+}
+function logPractice(ch) {
+  const gs = B.G.filter(g => g.ch === ch).sort((a, b) => (((S.st[b.id] || {}).need || 0) - ((S.st[a.id] || {}).need || 0)) || (((S.st[a.id] || {}).t || 0) - ((S.st[b.id] || {}).t || 0))).slice(0, 6);
+  if (gs.length) exPractice(gs.map(g => ({ id: g.id, ch, s: rnd() })));
+}
+
+/* ===== 設定：考試倒數、作答方式、備份 ===== */
+const daysTo = d => Math.round((new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - new Date(+today().slice(0, 4), +today().slice(5, 7) - 1, +today().slice(8, 10))) / 864e5);
+let imp = null;
+function setView() {
+  const g = S.goals.slice().sort((a, b) => a.d < b.d ? -1 : 1);
+  $("tSub").textContent = "考試日期、作答方式、備份";
+  $("tBody").innerHTML = `<div class="quiz"><h2>考試倒數</h2><p class="mute">首頁會顯示離最近一場考試還有幾天。</p>
+${g.length ? `<ul class="goals">${g.map(x => { const n = daysTo(x.d); return `<li><b>${esc(x.n)}</b><span>${x.d.replace(/-/g, "/")}・${n > 0 ? `還有 ${n} 天` : n === 0 ? "就是今天" : "已經考完"}</span><button class="mini" data-gdel="${esc(x.n + "|" + x.d)}">刪除</button></li>`; }).join("")}</ul>` : ""}
+<div class="gadd"><label class="fl"><span>考試名稱</span><input id="gN" placeholder="例：台綜大轉學考"></label><label class="fl"><span>日期</span><input id="gD" type="date" min="${today()}"></label><button id="gAdd" class="main">加入</button></div></div>
+<div class="quiz" style="margin-top:16px"><h2>作答方式</h2><p class="mute" style="margin-bottom:10px">計算題模式：能用數字作答的題目改成自己輸入答案，再用閱卷標準給自己打分數；其他題目照樣是選擇題。每日 8 題和模擬考都適用。</p>${modeRow()}</div>`;
+  $("tMore").innerHTML = `<h2>備份</h2><p class="mute">作答紀錄、錯題本和照片都只存在這台裝置。刪掉 app、換裝置或清除網站資料就會不見，建議每週備份一次，存到「檔案」或雲端硬碟。</p>
+<p style="margin:10px 0;font-weight:700">${S.bak ? `上次備份：${S.bak.replace(/-/g, "/")}（${-daysTo(S.bak)} 天前）` : "還沒有備份過"}</p>
+<div class="row"><button id="bkOut" class="main">匯出備份檔</button><label class="filebtn">從備份檔還原<input id="bkIn" type="file" accept=".json,application/json"></label></div>
+<div id="bkMsg" style="margin-top:12px">${imp ? `<p class="trap">會用 ${imp.at ? imp.at.slice(0, 10).replace(/-/g, "/") : ""} 的備份取代這台裝置目前的所有紀錄。確定嗎？</p><div class="row" style="margin-top:8px"><button id="bkYes" class="main">確定還原</button><button id="bkNo">取消</button></div>` : ""}</div>
+<p class="note" style="margin-top:28px">在 Claude 裡開的版本和主畫面 app 的紀錄是分開的，可以用備份檔互相搬。</p>`;
+  const fi = $("bkIn"); if (fi) fi.onchange = () => { const f = fi.files[0]; if (!f) return; f.text().then(t => { const o = JSON.parse(t); if (!o || o.app !== "phys-notebook" || !o.data || !o.data.st) throw 0; imp = o; setView(); }).catch(() => { $("bkMsg").innerHTML = `<p class="trap">這不是物理複習筆記本的備份檔。</p>`; }); };
+}
+async function bkOut() {
+  const img = {}; for (const e of S.log.filter(x => x.img)) { try { const u = await IDB.get(e.id); if (u) img[e.id] = u; } catch (x) {} }
+  S.bak = today(); save();
+  const name = `physics-notebook-backup-${today()}.json`, blob = new Blob([JSON.stringify({ app: "phys-notebook", v: 1, at: new Date().toISOString(), data: S, img })], { type: "application/json" });
+  let done = false;
+  try { const file = new File([blob], name, { type: "application/json" }); if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); done = true; } } catch (e) { if (e && e.name === "AbortError") return; }
+  if (!done) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+  setView();
+}
+async function bkIn() {
+  const o = imp; imp = null;
+  for (const [k, v] of Object.entries(o.img || {})) { try { await IDB.put(k, v); } catch (e) {} }
+  localStorage.setItem(KEY, JSON.stringify(o.data)); location.hash = ""; location.reload();
+}
+
 function toolClick(b) {
   const d = b.dataset, E = curE(), F = S.flash;
   if (b.id === "exStart") exStart();
@@ -334,6 +448,19 @@ function toolClick(b) {
   else if (b.id === "fSkip") { F.i++; F.flip = false; save(); flView(); }
   else if (b.id === "fRestart") { flDeck(); flView(); }
   else if (b.id === "fQuiz") flQuiz();
+  else if (d.calc !== undefined) { S.calc = d.calc === "1"; save(); toolView(); }
+  else if (d.lgtag) b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
+  else if (b.id === "lgSave") logSave();
+  else if (d.lgonly !== undefined) { logF.only = d.lgonly === "1"; logView(); }
+  else if (d.lgdone) { const e = S.log.find(x => x.id === d.lgdone); e.done = !e.done; save(); logView(); }
+  else if (d.lgagain) { const e = S.log.find(x => x.id === d.lgagain); e.again = (e.again || 0) + 1; e.done = false; save(); logView(); }
+  else if (d.lgpr) logPractice(d.lgpr);
+  else if (d.lgdel) { if (logDel === d.lgdel) { S.log = S.log.filter(x => x.id !== d.lgdel); IDB.del(d.lgdel).catch(() => {}); logDel = null; save(); } else logDel = d.lgdel; logView(); }
+  else if (b.id === "gAdd") { const dd = $("gD").value; if (!/^\d{4}-\d\d-\d\d$/.test(dd)) { $("gD").focus(); return true; } S.goals.push({ n: $("gN").value.trim() || "考試", d: dd }); save(); setView(); }
+  else if (d.gdel) { S.goals = S.goals.filter(x => x.n + "|" + x.d !== d.gdel); save(); setView(); }
+  else if (b.id === "bkOut") bkOut();
+  else if (b.id === "bkYes") bkIn();
+  else if (b.id === "bkNo") { imp = null; setView(); }
   else return false;
   return true;
 }
@@ -345,6 +472,8 @@ document.body.addEventListener("click", e => {
   if (d.book) go(d.book);
   else if (d.tool) goT(d.tool);
   else if (b.id === "home-btn" || b.id === "tool-home") go(null);
+  else if (b.id === "cqGo") calcGo();
+  else if (d.calc !== undefined) { S.calc = d.calc === "1"; save(); draw(); }
   else if (d.tab) go(sid, d.tab);
   else if (d.pick !== undefined) answer(+d.pick);
   else if (b.id === "next") { cur(sid).i++; save(); draw(); $("test").scrollIntoView({ block: "nearest" }); }
@@ -357,6 +486,25 @@ document.body.addEventListener("click", e => {
   else if (d.open) { open.has(d.open) ? open.delete(d.open) : open.add(d.open); cards(); }
   else if (d.rate) { S.cards[d.rate] = { v: d.v, t: Date.now() }; save(); cards(); }
   else if (d.learn) { S.learned[d.learn] = !isLearned(d.learn); save(); stats(); }
+});
+/* 閱卷評分的勾選、模擬考的計算題輸入、按 Enter 送出 */
+document.body.addEventListener("change", e => {
+  const t = e.target; if (!t.dataset || !t.dataset.rb) return;
+  const [w, j] = t.dataset.rb.split(":"), it = w === "d" ? cur(V.sid).items[+j] : curE().items[+j];
+  it.rb = it.rb || [false, false]; it.rb[+t.dataset.k] = t.checked; save(); if (w === "d") draw(); else exView();
+});
+document.body.addEventListener("input", e => {
+  const t = e.target; if (t.id !== "xqA" && t.id !== "xqE") return;
+  const E = curE(), it = E.items[E.i], b = B.build(it.id, it.s), a = $("xqA").value, ex = $("xqE").value, m = $("xqMsg");
+  it.va = a.trim(); it.ve = ex.trim();
+  if (!it.va) { delete it.va; delete it.ve; delete it.p; m.textContent = "交卷前都可以改；交卷後才會公布答案。"; }
+  else { const x = readNum(a, ex); if (isFinite(x)) { it.p = judge(b, x); m.textContent = "已記下，交卷前都可以改。"; } else { delete it.p; m.textContent = "看不懂這個數字，這樣會算沒作答。例：2.5，次方填 -4。"; } }
+  save(); const nb = document.querySelector(`[data-exgo="${E.i}"]`); if (nb) nb.classList.toggle("done", it.p !== undefined);
+});
+document.body.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  if (e.target.id === "cqA" || e.target.id === "cqE") { e.preventDefault(); calcGo(); }
+  else if (e.target.id === "xqA" || e.target.id === "xqE") { e.preventDefault(); const n = $("exNext"); if (n && !n.disabled) n.click(); }
 });
 window.addEventListener("hashchange", route);
 save(); route();
