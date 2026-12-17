@@ -33,6 +33,9 @@ function add(c) {
   c.templates.forEach(t => { t.ch = c.id; G.push(t); GM[t.id] = t; });
 }
 
+/* 把模板加進已經有的章節（觀念題放在 ch/concept.js） */
+function more(ch, ts) { ts.forEach(t => { t.ch = ch; G.push(t); GM[t.id] = t; }); }
+
 /* 亂數 mulberry32；hash 把字串變種子 */
 const rng = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const hash = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return h >>> 0; };
@@ -123,6 +126,6 @@ function record(st, id, ok, date, now) {
   c.t = now;
   return c;
 }
-return { record, R, num, mul, qs, add, subject, SUBJ, CH, CARDS, G, GM, rng, hash, distinct, build, pick, exam, unitOf, readNum, judge };
+return { record, R, num, mul, qs, add, more, subject, SUBJ, CH, CARDS, G, GM, rng, hash, distinct, build, pick, exam, unitOf, readNum, judge };
 })();
 if (typeof module !== "undefined") module.exports = BANK;
