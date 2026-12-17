@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>物理每日 8 題</title>
-<meta name="claude:search" content="普通物理的每日 8 題選擇題小測驗。每天從已學完的章節出 8 題，數字每天不同，答完立刻看分步解析，答錯的觀念會再出現，直到連續答對兩次。下方有各章答對率、每日成績和可標記紅黃綠燈的重點卡。黃底黑字的教科書風格，類似每日練習、錯題本、flashcards。">
+<title>物理複習筆記本</title>
+<meta name="claude:search" content="物理複習筆記本：首頁是電磁學、近代物理等科目的筆記本封面，點進去每天做 8 題四選一的小測驗，數字每天不同，答完看分步解析。每本另有常見陷阱整理、可標紅黃綠燈的重點卡、各章答對率與每日成績。類似筆記本式的學習 app 與錯題本。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="每日8題">
 <meta name="theme-color" content="#ffd21f">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16150f);--ink:light-dark(#15140f,#f6f3e6);--mute:light-dark(#5d5a4c,#b5b09a);--line:light-dark(#15140f,#5a563f);--soft:light-dark(#f4f2e8,#24221a);--hero:light-dark(#ffd21f,#2b2709);--gs:light-dark(#0b49c9,#7fb0ff);--r:#d3202f;--y:#f0a800;--g:#1c8a4c}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16150f);--ink:light-dark(#15140f,#f6f3e6);--mute:light-dark(#5d5a4c,#b5b09a);--line:light-dark(#15140f,#5a563f);--soft:light-dark(#f4f2e8,#24221a);--hero:light-dark(var(--c,#ffd21f),var(--cd,#3a3208));--rt:light-dark(#b3141f,#ff8a92);--gs:light-dark(#0b49c9,#7fb0ff);--r:#d3202f;--y:#f0a800;--g:#1c8a4c}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
@@ -60,26 +60,46 @@ button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg);bord
 .rate{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .rate .r{border-color:var(--r)}.rate .y{border-color:var(--y)}.rate .g{border-color:var(--g)}
 .rate .r[aria-pressed=true]{background:var(--r);color:#fff}.rate .y[aria-pressed=true]{background:var(--y);color:#15140f}.rate .g[aria-pressed=true]{background:var(--g);color:#fff}
+.home h1{margin-bottom:6px}.lead{font-weight:500;color:var(--mute)}
+.books{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:20px;margin:22px 0 28px}
+.book{display:flex;flex-direction:column;align-items:stretch;text-align:start;gap:16px;padding:20px;min-height:260px;border-radius:16px;background:light-dark(var(--c),var(--cd));box-shadow:6px 6px 0 var(--line);font-weight:400;transition:transform .12s,box-shadow .12s}
+.book:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}.book:active{transform:translate(3px,3px);box-shadow:3px 3px 0 var(--line)}
+.cov{font-size:21px;overflow:hidden}.cov .katex-display{margin:0;text-align:start}
+.bt b{display:block;font-size:32px;line-height:1.1;font-weight:900}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.chips i{font-style:normal;font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--ink);color:var(--bg)}.chips i.no{background:none;color:inherit;border:1.5px dashed var(--line)}
+.bs{margin-top:auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:14px;font-weight:700;border-top:2px solid var(--line);padding-top:10px}
+.ghost{border:0;padding:8px 0;font-weight:700;margin-bottom:8px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:16px 0 20px;max-width:560px}.tabs button{background:var(--bg);padding:8px 4px;font-size:15px}.tabs button[aria-pressed=true]{background:var(--ink)}
+.mini{min-height:44px;font-size:14px;padding:6px 12px}
+.tops{list-style:none;padding:0;margin:0 0 8px;display:grid;gap:10px}
+.tops li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;border:2px solid var(--r);border-radius:10px;padding:12px 14px}.tops li div{display:flex;flex-direction:column;gap:2px}.tops .mini{grid-column:1/-1;justify-self:start}
+.tcard{border:2px solid var(--line);border-radius:10px;padding:14px 16px}.th{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:17px}
+.tcard ul{margin:8px 0 12px;padding-inline-start:1.2em}.tcard li{margin-bottom:6px}.tcard li.hit{color:var(--rt)}
+.chs{margin-top:12px}
 .note{color:var(--mute);font-size:14px;max-width:46em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div id="home" class="home">
+<header class="band"><div class="in"><h1>物理複習筆記本</h1><p class="lead">《大學物理學精要》講義・每本筆記本每天 8 題</p></div></header>
+<main class="band" style="padding-top:0"><div class="in"><div class="books" id="books"></div>
+<p class="note">點一本筆記本進去，可以做每日 8 題、看各單元常見陷阱和重點卡。作答紀錄只存在這台裝置的瀏覽器裡。</p></div></main>
+</div>
+<div id="nb" hidden>
 <header class="band hero"><div class="in">
-<div class="top"><div><h1>每日 8 題</h1><p id="sub">從已學完的章節出題，同一天題目固定。</p></div><p id="streak"></p></div>
-<div class="quiz" id="test" aria-live="polite"><p>載入中…</p></div>
+<button id="home-btn" class="ghost">← 所有筆記本</button>
+<h1 id="nbName"></h1><p id="sub" style="font-weight:500;margin-top:6px"></p>
+<nav class="tabs" id="tabs" aria-label="分頁"></nav>
+<div id="test" aria-live="polite"></div>
 </div></header>
-
-<main class="band"><div class="in">
-<section class="sec"><h2>章節</h2><p class="mute">勾選「已學完」的章節才會出題。今天的題目已經固定，新勾的章節明天開始出現。</p><div class="chs" id="chs" style="margin-top:12px"></div></section>
-<section class="sec"><h2>每日成績</h2><div id="hist"></div></section>
-<section class="sec"><div class="top" style="margin-bottom:6px"><h2>重點卡</h2><div class="row"><button id="fAll" aria-pressed="true">全部</button><button id="fRed" aria-pressed="false">只看不熟</button></div></div>
-<p class="mute">答錯的題目會把對應的卡片標成「不熟」。</p><div id="cards"></div></section>
-<p class="note">章節內容依一般普通物理課本整理，請和講義核對。作答紀錄只存在這台裝置的瀏覽器裡。</p>
-</div></main>
+<main class="band"><div class="in"><div id="p-traps"></div><div id="p-cards"></div><div id="p-stats"></div>
+<p class="note" style="margin-top:32px">題目依《大學物理學精要》講義整理。作答紀錄只存在這台裝置的瀏覽器裡。</p></div></main>
+</div>
 
 <script src="vendor/katex/katex.min.js"></script>
 <script src="core.js"></script>
+<script src="ch/subjects.js"></script>
 <!-- 章節：每份講義一個檔案，依順序排在這裡 -->
 <script src="ch/c15.js"></script>
 <script src="ch/c16.js"></script>

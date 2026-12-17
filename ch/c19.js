@@ -1,7 +1,7 @@
 /* Ch19 電磁感應（講義 19-1、19-2，p639–673）。μ₀=4π×10⁻⁷ */
 (() => { const { R, num, mul, add } = BANK;
 const MU = 4 * Math.PI * 1e-7, PI = Math.PI;
-add({ id: "c19", name: "Ch19 電磁感應", when: "電磁學", learned: true,
+add({ id: "c19", sub: "em", name: "Ch19 電磁感應", when: "電磁學", learned: true,
 cards: [
   ["c19c1", "法拉第定律與冷次定律", R`\varepsilon=-N\dfrac{d\Phi_B}{dt},\qquad \Phi_B=\int\vec B\cdot d\vec A`, ["感應電流產生的磁場，抵抗的是磁通量的「變化」，不一定和原磁場反向。", "磁鐵靠近線圈會被排斥、遠離會被吸引（台聯大）。", "只看相對運動：磁鐵動或線圈動，結果一樣。"]],
   ["c19c2", "動生電動勢", R`\varepsilon=\int(\vec v\times\vec B)\cdot d\vec\ell,\quad \varepsilon=BLv,\quad \varepsilon_{\text{轉}}=\tfrac12B\ell^2\omega`, [R`軌道上的棒：$i=\dfrac{BLv}{R}$，等速需要外力 $F=\dfrac{B^2L^2v}{R}$，$P_F=P_R$（台大）。`, R`轉動棒各點速度不同，平均速度是 $\omega\ell/2$（成功）。`]],

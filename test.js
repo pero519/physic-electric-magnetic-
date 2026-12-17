@@ -75,7 +75,8 @@ for (let d = 0; d < 120; d++, day.setDate(day.getDate() + 1)) {
 
 console.log("章節  模板            不同題目  需換種子");
 rows.forEach(([c, id, n, r]) => console.log(c.padEnd(5), id.padEnd(15), String(n).padStart(7), String(r).padStart(8)));
+B.CH.forEach(c => { if (!B.SUBJ.some(x => x.id === c.sub && x.plan.some(p => p[0] === c.id))) err(c.id, "-", `章節沒有放進筆記本：sub="${c.sub}"，或筆記本的 plan 沒有這章`); });
 B.CH.forEach(c => { const n = B.G.filter(g => g.ch === c.id).length; if (n < 6) warn.push(`${c.id} ${c.name} 只有 ${n} 個模板，規則要求至少 6 個`); });
 warn.forEach(w => console.log("⚠ " + w));
-console.log(`\n${files.length} 章、${B.G.length} 個模板，各跑 ${N} 組；選題模擬 120 天（單日錯題最多 ${maxWeak} 題）：${fail ? fail + " 個錯誤" : "全部通過"}`);
+console.log(`\n${B.SUBJ.length} 本筆記本、${B.CH.length} 章、${B.G.length} 個模板，各跑 ${N} 組；選題模擬 120 天（單日錯題最多 ${maxWeak} 題）：${fail ? fail + " 個錯誤" : "全部通過"}`);
 process.exit(fail ? 1 : 0);

@@ -1,6 +1,6 @@
 /* 離線快取：先用網路拿最新版，沒網路時用快取。新增章節後把 V 加 1。 */
-const V = "daily8-v1";
-const FILES = ["./", "index.html", "core.js", "app.js", "ch/c15.js", "ch/c16.js", "ch/c17.js", "ch/c19.js",
+const V = "daily8-v2";
+const FILES = ["./", "index.html", "core.js", "app.js", "ch/subjects.js", "ch/c15.js", "ch/c16.js", "ch/c17.js", "ch/c19.js",
   "vendor/katex/katex.min.js", "vendor/katex/katex.min.css", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));

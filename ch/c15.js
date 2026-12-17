@@ -3,7 +3,7 @@
 (() => { const { R, num, mul, qs, add } = BANK;
 const gcd = (a, b) => b ? gcd(b, a % b) : a;
 const K = 9.0e9, E0 = 8.85e-12;
-add({ id: "c15", name: "Ch15 電場與電位", when: "電磁學", learned: true,
+add({ id: "c15", sub: "em", name: "Ch15 電場與電位", when: "電磁學", learned: true,
 cards: [
   ["c15c1", "庫侖定律與電場", R`F=K\dfrac{Qq}{r^2},\qquad E=\dfrac{F}{q}=K\dfrac{Q}{r^2}`, [R`$K=9.0\times10^9\,\mathrm{N\cdot m^2/C^2}=\dfrac{1}{4\pi\varepsilon_0}$。`, "力和兩個電荷各成正比，和距離平方成反比。", "負電荷受力方向和電場相反。"]],
   ["c15c2", "高斯定律與電通量", R`\Phi_E=\oint\vec E\cdot d\vec A=\dfrac{Q_{nec}}{\varepsilon_0}`, [R`$Q_{nec}$ 只算面內電荷的代數和，面外電荷的淨通量是 0。`, R`點電荷在立方體中心：每面 $q/6\varepsilon_0$；在一個角：整個立方體 $q/8\varepsilon_0$，不相鄰的三面各 $q/24\varepsilon_0$，相鄰三面 0（清華、台聯大）。`]],

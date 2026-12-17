@@ -23,10 +23,12 @@ function mul(n, d, sym) {
 /* 帶正負號的電荷：qs(-2) → -2Q */
 const qs = (v, u = "Q") => v === 0 ? "0" : (v < 0 ? "-" : "+") + (Math.abs(v) === 1 ? "" : Math.abs(v)) + u;
 
-const CH = [], CARDS = [], G = [], GM = {};
-/* 加入一章：{id, name, when, learned, cards:[[id,標題,公式,[重點]]], templates:[{id,card,name,gen,ans,sane?}]} */
+const CH = [], CARDS = [], G = [], GM = {}, SUBJ = [];
+/* 筆記本（科目）：{id, name, c 封面色, cd 夜間封面色, cover 封面公式, plan:[[章節id, 章名]]}；plan 裡還沒有檔案的章節顯示「講義待上傳」 */
+const subject = s => SUBJ.push(s);
+/* 加入一章：{id, sub 所屬筆記本, name, when, learned, cards:[[id,標題,公式,[重點]]], templates:[{id,card,name,gen,ans,sane?}]} */
 function add(c) {
-  CH.push({ id: c.id, name: c.name, when: c.when || "", learned: !!c.learned });
+  CH.push({ id: c.id, sub: c.sub, name: c.name, when: c.when || "", learned: !!c.learned });
   c.cards.forEach(x => CARDS.push({ id: x[0], ch: c.id, title: x[1], tex: x[2], pts: x[3] || [] }));
   c.templates.forEach(t => { t.ch = c.id; G.push(t); GM[t.id] = t; });
 }
@@ -87,6 +89,6 @@ function record(st, id, ok, date, now) {
   c.t = now;
   return c;
 }
-return { record, R, num, mul, qs, add, CH, CARDS, G, GM, rng, hash, distinct, build, pick };
+return { record, R, num, mul, qs, add, subject, SUBJ, CH, CARDS, G, GM, rng, hash, distinct, build, pick };
 })();
 if (typeof module !== "undefined") module.exports = BANK;

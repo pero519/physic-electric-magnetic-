@@ -1,114 +1,193 @@
 {
 const B = BANK, $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const tex = (s, d) => { try { return katex.renderToString(s, { displayMode: !!d, throwOnError: false }); } catch (e) { return "<code>" + esc(s) + "</code>"; } };
 const mix = s => s.split("$").map((x, i) => i % 2 ? tex(x) : esc(x)).join("");
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const CHN = Object.fromEntries(B.CH.map(c => [c.id, c.name]));
+const SUB = Object.fromEntries(B.SUBJ.map(s => [s.id, s]));
+const chOf = sid => B.CH.filter(c => c.sub === sid);
 
-/* 狀態：learned 已學章節、st 各觀念的錯題與最近考試時間、day 今天的 8 題、extra 重練、hist 每日成績、stat 各章答對、cards 重點卡燈號 */
+/* 狀態：learned 已學章節、st 各觀念的錯題與最近考試時間、days 各筆記本今天的 8 題、extras 重練、
+   hists 各筆記本每日成績、stat 各章答對、cards 重點卡燈號、tr 各觀念踩過的陷阱 {id:{錯因:次數}} */
 const KEY = "phys-daily8-v1";
-let S = { learned: {}, st: {}, day: null, extra: null, hist: [], stat: {}, cards: {} };
+let S = { learned: {}, st: {}, days: {}, extras: {}, hists: {}, stat: {}, cards: {}, tr: {} };
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.st) S = Object.assign(S, o); } catch (e) {}
+/* 舊版只有一本（電磁學）：搬進 days/hists */
+if (S.day) { S.days.em = S.days.em || S.day; delete S.day; }
+if (S.hist) { S.hists.em = (S.hists.em || []).concat(S.hist); delete S.hist; }
+if ("extra" in S) delete S.extra;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isLearned = id => id in S.learned ? S.learned[id] : B.CH.find(c => c.id === id).learned;
+const poolOf = sid => B.G.filter(g => B.CH.find(c => c.id === g.ch).sub === sid && isLearned(g.ch));
 
-function ensureDay() {
-  const d = today();
-  /* 換了章節檔、舊題目已不存在時，重新出題 */
-  if (S.extra && !S.extra.items.every(it => B.GM[it.id])) S.extra = null;
-  if (S.day && S.day.d === d && S.day.items.every(it => B.GM[it.id])) return;
-  const pool = B.G.filter(g => isLearned(g.ch));
-  S.day = { d, i: 0, items: B.pick(pool, S.st, d) };
-  S.extra = null; save();
+/* 畫面：#em 每日 8 題、#em-traps 常見陷阱、#em-cards 重點卡、#em-stats 章節與成績；沒有 hash 就是筆記本首頁 */
+const TABS = [["quiz", "每日 8 題"], ["traps", "常見陷阱"], ["cards", "重點卡"], ["stats", "章節成績"]];
+let V = { sid: null, tab: "quiz" };
+function route() {
+  const m = location.hash.slice(1).match(/^([a-z]+)(?:-(traps|cards|stats))?$/);
+  V = m && SUB[m[1]] ? { sid: m[1], tab: m[2] || "quiz" } : { sid: null, tab: "quiz" };
+  render(); window.scrollTo(0, 0);
 }
-const cur = () => S.extra || S.day;
+const go = (sid, tab) => { const h = sid ? (tab && tab !== "quiz" ? `${sid}-${tab}` : sid) : ""; if (location.hash.slice(1) === h) route(); else location.hash = h; };
+function render() {
+  const s = SUB[V.sid];
+  $("home").hidden = !!s; $("nb").hidden = !s;
+  if (!s) { home(); return; }
+  document.documentElement.style.setProperty("--c", s.c); document.documentElement.style.setProperty("--cd", s.cd);
+  $("nbName").textContent = s.name;
+  $("tabs").innerHTML = TABS.map(([k, n]) => `<button data-tab="${k}" aria-pressed="${V.tab === k}">${n}</button>`).join("");
+  $("test").hidden = V.tab !== "quiz";
+  ["traps", "cards", "stats"].forEach(k => $("p-" + k).hidden = V.tab !== k);
+  const pool = poolOf(V.sid); $("sub").textContent = `${chOf(V.sid).length}/${s.plan.length} 章・${pool.length} 個觀念`;
+  if (V.tab === "quiz") draw(); else if (V.tab === "traps") traps(); else if (V.tab === "cards") cards(); else stats();
+}
 
-/* 題目畫面 */
+/* 首頁：筆記本封面 */
+function home() {
+  $("books").innerHTML = B.SUBJ.map(s => {
+    const have = s.plan.filter(p => CHN[p[0]]), pool = poolOf(s.id), D = S.days[s.id], t = today();
+    const done = D && D.d === t ? D.items.filter(x => x.p !== undefined).length : 0, of = D && D.d === t ? D.items.length : Math.min(8, pool.length);
+    const weak = pool.filter(g => ((S.st[g.id] || {}).need || 0) > 0).length;
+    const status = !have.length ? "講義還沒上傳" : done === of && of ? "今天完成了" : done ? `今天做到 ${done} / ${of}` : "今天還沒做";
+    return `<button class="book" data-book="${s.id}" style="--c:${s.c};--cd:${s.cd}">
+<span class="cov">${tex(s.cover, 1)}</span>
+<span class="bt"><b>${esc(s.name)}</b><span class="chips">${s.plan.map(p => `<i class="${CHN[p[0]] ? "" : "no"}">${esc(p[1].split(" ")[0])}</i>`).join("")}</span></span>
+<span class="bs"><span>${status}</span><span>${have.length}/${s.plan.length} 章・${pool.length} 個觀念${weak ? `・錯題 ${weak}` : ""}</span></span></button>`;
+  }).join("");
+}
+
+/* 每日 8 題 */
+function ensureDay(sid) {
+  const d = today(), D = S.days[sid];
+  if (S.extras[sid] && !S.extras[sid].items.every(it => B.GM[it.id])) S.extras[sid] = null;
+  if (D && D.d === d && D.items.every(it => B.GM[it.id])) return;
+  S.days[sid] = { d, i: 0, items: B.pick(poolOf(sid), S.st, d + sid) };
+  S.extras[sid] = null; save();
+}
+const cur = sid => S.extras[sid] || S.days[sid];
 function draw() {
-  ensureDay();
-  const D = cur(), it = D.items[D.i];
-  $("sub").textContent = `${S.day.d.slice(5).replace("-", "/")}・從 ${B.CH.filter(c => isLearned(c.id)).length} 個已學章節出題，同一天題目固定，中途關掉可以接著做。`;
-  const done = S.day.items.filter(x => x.p !== undefined).length;
-  $("streak").textContent = S.extra ? "重練中" : done < S.day.items.length ? `今天做到第 ${Math.min(done + 1, S.day.items.length)} 題` : "今天已完成";
-  if (!D.items.length) { $("test").innerHTML = `<p>還沒有勾選已學完的章節。到下方「章節」勾選後就能出題。</p>`; return; }
+  const sid = V.sid; ensureDay(sid);
+  const D = cur(sid), Day = S.days[sid], it = D.items[D.i], learnedN = chOf(sid).filter(c => isLearned(c.id)).length;
+  const done = Day.items.filter(x => x.p !== undefined).length;
+  $("sub").textContent = `${Day.d.slice(5).replace("-", "/")}・從 ${learnedN} 個已學章節出題・${S.extras[sid] ? "重練中" : done < Day.items.length ? `今天做到第 ${Math.min(done + 1, Day.items.length)} 題` : "今天已完成"}`;
+  if (!D.items.length) { $("test").innerHTML = `<div class="quiz"><p>${chOf(sid).length ? "還沒有勾選已學完的章節。到「章節與成績」勾選後就能出題。" : "這本筆記本的講義還沒上傳，上傳後就會有題目。"}</p></div>`; return; }
   const dots = `<div class="dots" aria-hidden="true">${D.items.map((x, j) => `<i class="${x.p === 0 ? "ok" : x.p !== undefined ? "no" : j === D.i ? "now" : ""}"></i>`).join("")}</div>`;
   if (!it) { finish(D, dots); return; }
   const g = B.GM[it.id], b = B.build(it.id, it.s), ans = it.p !== undefined;
-  $("test").innerHTML = `<div class="qh"><span>${S.extra ? "換數字重練" : "每日 8 題"}</span><span>第 ${D.i + 1} / ${D.items.length} 題</span></div>${dots}
+  $("test").innerHTML = `<div class="quiz"><div class="qh"><span>${S.extras[sid] ? "換數字重練" : "每日 8 題"}</span><span>第 ${D.i + 1} / ${D.items.length} 題</span></div>${dots}
 <div class="tag"><span class="lamp">${esc(CHN[g.ch])}</span>${it.weak ? `<span class="lamp r">之前錯過・還要連續答對 ${(S.st[it.id] || {}).need || 0} 次</span>` : ""}</div>
 <p class="tq">${mix(b.q)}</p>
 <div class="opts">${b.ix.map(i => `<button data-pick="${i}" ${ans ? "disabled" : ""} class="${ans ? (i === 0 ? "ok" : i === it.p ? "no" : "") : ""}"><span>${mix(b.o[i][0])}</span>${ans ? (i === 0 ? "<b>正確答案</b>" : i === it.p ? "<b>你選的</b>" : "") : ""}</button>`).join("")}</div>
 ${ans ? `<div class="why" role="status"><b>${it.p === 0 ? "答對了。再看一次步驟：" : "答錯了，一步一步看："}</b>
 ${it.p ? `<p class="trap">你選的 ${mix(b.o[it.p][0])}：${mix(b.o[it.p][2])}</p>` : ""}
-<ol>${b.w.map(x => `<li>${mix(x)}</li>`).join("")}</ol>${it.p ? `<p class="mute" style="margin-top:8px">重點卡「${esc(cardOf(g).title)}」已標成不熟。</p>` : ""}</div>
-<button id="next" class="main" style="width:100%">${D.i + 1 < D.items.length ? "下一題" : "看結果"}</button>` : ""}`;
+<ol>${b.w.map(x => `<li>${mix(x)}</li>`).join("")}</ol>${it.p ? `<p class="mute" style="margin-top:8px">重點卡「${esc(cardOf(g).title)}」已標成不熟，這個陷阱也記到「常見陷阱」了。</p>` : ""}</div>
+<button id="next" class="main" style="width:100%">${D.i + 1 < D.items.length ? "下一題" : "看結果"}</button>` : ""}</div>`;
 }
 const cardOf = g => B.CARDS.find(c => c.id === g.card) || { title: g.name };
-
 function finish(D, dots) {
-  const bad = D.items.filter(x => x.p !== 0), n = D.items.length - bad.length;
-  $("test").innerHTML = `<div class="qh"><span>${S.extra ? "重練完成" : "今天的 8 題完成"}</span></div>${dots}
+  const sid = V.sid, bad = D.items.filter(x => x.p !== 0), n = D.items.length - bad.length;
+  $("test").innerHTML = `<div class="quiz"><div class="qh"><span>${S.extras[sid] ? "重練完成" : "今天的 8 題完成"}</span></div>${dots}
 <p class="score">${n} / ${D.items.length}</p>
 ${bad.length ? `<p>答錯的觀念：</p><ul class="wrong">${bad.map(x => { const g = B.GM[x.id]; return `<li>${esc(g.name)} <span class="mute">（${esc(CHN[g.ch])}）</span></li>`; }).join("")}</ul>
 <p class="mute" style="margin-bottom:14px">這些觀念要在之後連續答對 2 次才會移出錯題，同一天只算一次。</p>` : `<p style="margin-bottom:14px">全部答對。</p>`}
-<div class="row">${bad.length ? `<button id="redoBad" class="main">換數字重練錯的 ${bad.length} 題</button>` : ""}<button id="redoAll">整份換數字再做一次</button>${S.extra ? `<button id="back">回到今天的結果</button>` : ""}</div>`;
+<div class="row">${bad.length ? `<button id="redoBad" class="main">換數字重練錯的 ${bad.length} 題</button>` : ""}<button id="redoAll">整份換數字再做一次</button>${S.extras[sid] ? `<button id="back">回到今天的結果</button>` : ""}</div></div>`;
 }
-
 function answer(p) {
-  const D = cur(), it = D.items[D.i], g = B.GM[it.id], ok = p === 0, d = today();
+  const sid = V.sid, D = cur(sid), it = D.items[D.i], g = B.GM[it.id], ok = p === 0, d = today();
   it.p = p;
   B.record(S.st, it.id, ok, d, Date.now());
-  if (!ok) S.cards[g.card] = { v: "r", t: Date.now() };
-  if (!S.extra) {
-    const s = S.stat[g.ch] || (S.stat[g.ch] = { n: 0, ok: 0 }); s.n++; if (ok) s.ok++;
-    if (D.items.every(x => x.p !== undefined)) { S.hist = S.hist.filter(h => h.d !== D.d); S.hist.push({ d: D.d, n: D.items.filter(x => x.p === 0).length, of: D.items.length }); S.hist = S.hist.slice(-90); }
+  if (!ok) {
+    S.cards[g.card] = { v: "r", t: Date.now() };
+    const why = B.build(it.id, it.s).o[p][2], t = S.tr[it.id] || (S.tr[it.id] = {}); t[why] = (t[why] || 0) + 1;
   }
-  save(); draw(); side();
+  if (!S.extras[sid]) {
+    const s = S.stat[g.ch] || (S.stat[g.ch] = { n: 0, ok: 0 }); s.n++; if (ok) s.ok++;
+    if (D.items.every(x => x.p !== undefined)) { const h = (S.hists[sid] || []).filter(x => x.d !== D.d); h.push({ d: D.d, n: D.items.filter(x => x.p === 0).length, of: D.items.length }); S.hists[sid] = h.slice(-90); }
+  }
+  save(); draw();
   const nx = $("next"); if (nx) nx.focus({ preventScroll: true });
 }
-const redo = list => { S.extra = { d: today(), i: 0, items: list.map(x => ({ id: x.id, s: Math.floor(Math.random() * 2 ** 31), weak: ((S.st[x.id] || {}).need || 0) > 0 })) }; save(); draw(); $("test").scrollIntoView({ block: "start" }); };
+const redo = (sid, ids) => { S.extras[sid] = { d: today(), i: 0, items: ids.map(id => ({ id, s: Math.floor(Math.random() * 2 ** 31), weak: ((S.st[id] || {}).need || 0) > 0 })) }; save(); go(sid, "quiz"); };
 
-$("test").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.pick !== undefined) answer(+b.dataset.pick);
-  else if (b.id === "next") { cur().i++; save(); draw(); $("test").scrollIntoView({ block: "nearest" }); }
-  else if (b.id === "redoBad") redo(cur().items.filter(x => x.p !== 0));
-  else if (b.id === "redoAll") redo(cur().items);
-  else if (b.id === "back") { S.extra = null; save(); draw(); }
-});
+/* 常見陷阱：每個觀念的錯誤選項各對應一種錯誤想法；從題目裡收集，並標出自己踩過幾次 */
+const TC = {};
+function trapsOfT(g) {
+  if (TC[g.id]) return TC[g.id];
+  const m = new Map();
+  for (let s = 1; s <= 30; s++) { try { B.build(g.id, s * 7777).o.slice(1).forEach(o => m.set(o[2], (m.get(o[2]) || 0) + 1)); } catch (e) {} }
+  return TC[g.id] = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0]);
+}
+let onlyMine = false;
+function traps() {
+  const sid = V.sid, chs = chOf(sid), hit = id => Object.values(S.tr[id] || {}).reduce((a, b) => a + b, 0);
+  const top = [];
+  B.G.filter(g => chs.some(c => c.id === g.ch)).forEach(g => Object.entries(S.tr[g.id] || {}).forEach(([w, n]) => top.push({ g, w, n })));
+  top.sort((a, b) => b.n - a.n);
+  const btn = g => `<button class="mini" data-redo="${g.id}">換數字練這題</button>`;
+  $("p-traps").innerHTML = `<div class="top" style="margin-bottom:6px"><h2>常見陷阱</h2><div class="row"><button data-tf="0" aria-pressed="${!onlyMine}">全部</button><button data-tf="1" aria-pressed="${onlyMine}">只看我踩過的</button></div></div>
+<p class="mute">每道題的錯誤選項都對應一種常見的錯誤想法，這裡依章節整理。答錯時你選的那個陷阱會被記下來。</p>
+${top.length ? `<h3>我最常踩的陷阱</h3><ol class="tops">${top.slice(0, 5).map(x => `<li><div><b>${mix(x.w)}</b><span class="mute">${esc(x.g.name)}・${esc(CHN[x.g.ch])}</span></div><span class="lamp r">${x.n} 次</span>${btn(x.g)}</li>`).join("")}</ol>` : ""}
+${chs.map(c => {
+    const gs = B.G.filter(g => g.ch === c.id && (!onlyMine || hit(g.id)));
+    return gs.length ? `<h3>${esc(c.name)}</h3><div class="grid">${gs.map(g => { const my = S.tr[g.id] || {};
+      return `<article class="tcard"><div class="th"><b>${esc(g.name)}</b>${hit(g.id) ? `<span class="lamp r">踩過 ${hit(g.id)} 次</span>` : ""}</div>
+<ul>${trapsOfT(g).map(w => `<li class="${my[w] ? "hit" : ""}">${mix(w)}${my[w] ? ` <b>（你踩過 ${my[w]} 次）</b>` : ""}</li>`).join("")}</ul>${btn(g)}</article>`; }).join("")}</div>` : "";
+  }).join("") || `<p class="mute" style="margin-top:12px">${onlyMine ? "還沒有踩過的陷阱。答錯的題目會記在這裡。" : "這本筆記本還沒有章節。"}</p>`}`;
+}
 
-/* 章節、成績、重點卡 */
+/* 重點卡 */
 let onlyRed = false;
 const NAME = { r: "不熟", y: "普通", g: "熟" }, lv = id => (S.cards[id] || {}).v;
 const lamp = id => `<span class="lamp ${lv(id) || ""}">${NAME[lv(id)] || "未標記"}</span>`;
 const open = new Set();
-function side() {
-  $("chs").innerHTML = B.CH.map(c => {
-    const on = isLearned(c.id), s = S.stat[c.id], n = B.G.filter(g => g.ch === c.id).length, pc = s && s.n ? Math.round(s.ok / s.n * 100) : null;
-    return `<div class="ch ${on ? "" : "off"}"><div><b>${esc(c.name)}</b> <small>${esc(c.when)}・${n} 個出題模板</small></div>
-<button data-learn="${c.id}" aria-pressed="${on}">${on ? "已學完" : "還沒學"}</button>
-<div class="acc"><span><i style="width:${pc || 0}%"></i></span><span>${pc === null ? "還沒做過" : `答對率 ${pc}%（${s.ok}/${s.n}）`}</span></div></div>`;
-  }).join("");
-  const h = S.hist.slice(-14);
-  $("hist").innerHTML = h.length ? `<p class="mute">最近 ${h.length} 天，平均 ${(h.reduce((a, x) => a + x.n, 0) / h.length).toFixed(1)} 題答對。</p>
-<div class="days">${h.map(x => `<div><span>${x.n}</span><i style="height:${x.n / x.of * 85}%"></i></div>`).join("")}</div>
-<div class="dl">${h.map(x => `<span>${+x.d.slice(5, 7)}/${+x.d.slice(8)}</span>`).join("")}</div>` : `<p class="mute">做完第一天的 8 題後，成績會記在這裡。</p>`;
-  const out = B.CH.filter(c => isLearned(c.id)).map(c => {
+function cards() {
+  const out = chOf(V.sid).filter(c => isLearned(c.id)).map(c => {
     const cs = B.CARDS.filter(x => x.ch === c.id && (!onlyRed || lv(x.id) === "r"));
     return cs.length ? `<h3>${esc(c.name)}</h3><div class="grid">${cs.map(x => { const o = open.has(x.id);
       return `<article class="card"><button class="q" data-open="${x.id}" aria-expanded="${o}"><span>${mix(x.title)}</span>${lamp(x.id)}</button>
 <div class="a" ${o ? "" : "hidden"}><div class="f">${tex(x.tex, 1)}</div><ul>${x.pts.map(p => `<li>${mix(p)}</li>`).join("")}</ul>
 <div class="rate">${["r", "y", "g"].map(k => `<button class="${k}" data-rate="${x.id}" data-v="${k}" aria-pressed="${lv(x.id) === k}">${NAME[k]}</button>`).join("")}</div></div></article>`; }).join("")}</div>` : "";
   }).join("");
-  $("cards").innerHTML = out || `<p class="mute" style="margin-top:12px">${onlyRed ? "目前沒有不熟的卡片。" : "還沒有已學完的章節。"}</p>`;
+  $("p-cards").innerHTML = `<div class="top" style="margin-bottom:6px"><h2>重點卡</h2><div class="row"><button data-cf="0" aria-pressed="${!onlyRed}">全部</button><button data-cf="1" aria-pressed="${onlyRed}">只看不熟</button></div></div>
+<p class="mute">答錯的題目會把對應的卡片標成「不熟」。</p>${out || `<p class="mute" style="margin-top:12px">${onlyRed ? "目前沒有不熟的卡片。" : "還沒有已學完的章節。"}</p>`}`;
 }
-document.querySelector("main").addEventListener("click", e => {
+
+/* 章節與成績 */
+function stats() {
+  const s = SUB[V.sid], h = (S.hists[V.sid] || []).slice(-14);
+  $("p-stats").innerHTML = `<h2>章節</h2><p class="mute">勾選「已學完」的章節才會出題。今天的題目已經固定，新勾的章節明天開始出現。</p>
+<div class="chs">${s.plan.map(([id, nm]) => {
+    const c = B.CH.find(x => x.id === id);
+    if (!c) return `<div class="ch off"><div><b>${esc(nm)}</b> <small>講義待上傳</small></div></div>`;
+    const on = isLearned(id), st = S.stat[id], n = B.G.filter(g => g.ch === id).length, pc = st && st.n ? Math.round(st.ok / st.n * 100) : null;
+    return `<div class="ch ${on ? "" : "off"}"><div><b>${esc(c.name)}</b> <small>${n} 個出題模板</small></div>
+<button data-learn="${id}" aria-pressed="${on}">${on ? "已學完" : "還沒學"}</button>
+<div class="acc"><span><i style="width:${pc || 0}%"></i></span><span>${pc === null ? "還沒做過" : `答對率 ${pc}%（${st.ok}/${st.n}）`}</span></div></div>`;
+  }).join("")}</div>
+<h2 style="margin-top:36px">每日成績</h2>${h.length ? `<p class="mute">最近 ${h.length} 天，平均 ${(h.reduce((a, x) => a + x.n, 0) / h.length).toFixed(1)} 題答對。</p>
+<div class="days">${h.map(x => `<div><span>${x.n}</span><i style="height:${x.n / x.of * 85}%"></i></div>`).join("")}</div>
+<div class="dl">${h.map(x => `<span>${+x.d.slice(5, 7)}/${+x.d.slice(8)}</span>`).join("")}</div>` : `<p class="mute">做完第一天的 8 題後，成績會記在這裡。</p>`}`;
+}
+
+document.body.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.learn) { const id = b.dataset.learn; S.learned[id] = !isLearned(id); save(); side(); draw(); }
-  else if (b.dataset.open) { const id = b.dataset.open; open.has(id) ? open.delete(id) : open.add(id); side(); }
-  else if (b.dataset.rate) { S.cards[b.dataset.rate] = { v: b.dataset.v, t: Date.now() }; save(); side(); }
-  else if (b.id === "fAll" || b.id === "fRed") { onlyRed = b.id === "fRed"; $("fAll").setAttribute("aria-pressed", !onlyRed); $("fRed").setAttribute("aria-pressed", onlyRed); side(); }
+  const sid = V.sid, d = b.dataset;
+  if (d.book) go(d.book);
+  else if (b.id === "home-btn") go(null);
+  else if (d.tab) go(sid, d.tab);
+  else if (d.pick !== undefined) answer(+d.pick);
+  else if (b.id === "next") { cur(sid).i++; save(); draw(); $("test").scrollIntoView({ block: "nearest" }); }
+  else if (b.id === "redoBad") redo(sid, cur(sid).items.filter(x => x.p !== 0).map(x => x.id));
+  else if (b.id === "redoAll") redo(sid, cur(sid).items.map(x => x.id));
+  else if (b.id === "back") { S.extras[sid] = null; save(); draw(); }
+  else if (d.redo) redo(sid, [d.redo]);
+  else if (d.tf !== undefined) { onlyMine = d.tf === "1"; traps(); }
+  else if (d.cf !== undefined) { onlyRed = d.cf === "1"; cards(); }
+  else if (d.open) { open.has(d.open) ? open.delete(d.open) : open.add(d.open); cards(); }
+  else if (d.rate) { S.cards[d.rate] = { v: d.v, t: Date.now() }; save(); cards(); }
+  else if (d.learn) { S.learned[d.learn] = !isLearned(d.learn); save(); stats(); }
 });
-draw(); side();
+window.addEventListener("hashchange", route);
+save(); route();
 }

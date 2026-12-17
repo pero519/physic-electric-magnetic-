@@ -1,7 +1,7 @@
 /* Ch16 直流電路（講義 p525–548）。e=1.6×10⁻¹⁹ C */
 (() => { const { R, num, mul, add } = BANK;
 const e = 1.6e-19, NCU = 8.5e28;
-add({ id: "c16", name: "Ch16 直流電路", when: "電磁學", learned: true,
+add({ id: "c16", sub: "em", name: "Ch16 直流電路", when: "電磁學", learned: true,
 cards: [
   ["c16c1", "電流與漂移速度", R`I=\dfrac{dQ}{dt}=neAv_d,\qquad J=\dfrac{I}{A}=nev_d`, [R`$1\,\mathrm A$ 約等於每秒 $6.24\times10^{18}$ 個電子通過；電子數 $N=It/e$。`, R`銅線的漂移速度很慢，約 $10^{-4}\,\mathrm{m/s}$；燈馬上亮是因為電場以接近光速傳播。`, R`題目給直徑時 $A=\pi d^2/4$，mm 要換成 m。`]],
   ["c16c2", "電阻與電阻率", R`R=\rho\dfrac{L}{A},\qquad \rho=\rho_0[1+\alpha(T-T_0)]`, ["拉長或熔化重鑄時體積不變：長度變 n 倍，截面積變 1/n，電阻變 n² 倍（中山）。", R`金屬 $\alpha>0$，溫度升高電阻變大；半導體（矽）$\alpha<0$（台聯大）。`]],

@@ -4,7 +4,7 @@ const E0 = 8.85e-12, gcd = (a, b) => b ? gcd(b, a % b) : a;
 /* ln(n/d) 的排版 */
 const LN = (n, d) => { const g = gcd(n, d); n /= g; d /= g; return d === 1 ? R`\ln ${n}` : R`\ln\tfrac{${n}}{${d}}`; };
 const KS = [1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 80];
-add({ id: "c17", name: "Ch17 電容與介電質", when: "電磁學", learned: true,
+add({ id: "c17", sub: "em", name: "Ch17 電容與介電質", when: "電磁學", learned: true,
 cards: [
   ["c17c1", "電容與平行板", R`C=\dfrac{Q}{V},\qquad C=\dfrac{k\varepsilon_0A}{d},\qquad U=\dfrac{Q^2}{2C}=\dfrac12CV^2`, [R`$C$ 只和幾何形狀、介質有關，和 $Q$、$V$ 無關。`, R`圓柱 $C=\dfrac{2\pi\varepsilon_0L}{\ln(b/a)}$；球形 $C=4\pi\varepsilon_0\dfrac{ab}{b-a}$；孤立球 $4\pi\varepsilon_0R$。`, R`電場能量密度 $u_E=\tfrac12\varepsilon_0E^2$。`]],
   ["c17c2", "電容串並聯", R`C_p=\sum C_i,\qquad \dfrac1{C_s}=\sum\dfrac1{C_i}`, ["和電阻相反：電容並聯相加，串聯取倒數。", "串聯時每個電容的電荷相同，電壓和電容成反比；並聯時電壓相同，電荷和電容成正比。"]],
