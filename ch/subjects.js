@@ -5,3 +5,5 @@ BANK.subject({ id: "mp", name: "近代物理", c: "#5fd3c4", cd: "#0d3a35", cove
   plan: [["c24", "Ch24 近代物理簡介"]] });
 BANK.subject({ id: "rb", name: "剛體動力學", c: "#ff8a65", cd: "#4a1f12", cover: String.raw`\Sigma\tau=I\alpha`,
   plan: [["c7", "Ch7 剛體動力學"]] });
+BANK.subject({ id: "th", name: "熱力學", c: "#ff7a7a", cd: "#4a1616", cover: String.raw`\Delta U=Q-W`,
+  plan: [["c12", "Ch12 溫度與熱量"], ["c13", "Ch13 熱力學第一定律"], ["c14", "Ch14 熵與熱力學第二定律"]] });
