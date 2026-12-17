@@ -78,5 +78,16 @@ rows.forEach(([c, id, n, r]) => console.log(c.padEnd(5), id.padEnd(15), String(n
 B.CH.forEach(c => { if (!B.SUBJ.some(x => x.id === c.sub && x.plan.some(p => p[0] === c.id))) err(c.id, "-", `章節沒有放進筆記本：sub="${c.sub}"，或筆記本的 plan 沒有這章`); });
 B.CH.forEach(c => { const n = B.G.filter(g => g.ch === c.id).length; if (n < 6) warn.push(`${c.id} ${c.name} 只有 ${n} 個模板，規則要求至少 6 個`); });
 warn.forEach(w => console.log("⚠ " + w));
-console.log(`\n${B.SUBJ.length} 本筆記本、${B.CH.length} 章、${B.G.length} 個模板，各跑 ${N} 組；選題模擬 120 天（單日錯題最多 ${maxWeak} 題）：${fail ? fail + " 個錯誤" : "全部通過"}`);
+/* D. 模擬考：每章各出 per 題、不重複、同一週結果固定 */
+{ const chs = B.CH.map(c => c.id), st = {};
+  for (let w = 0; w < 30; w++) for (const per of [2, 3, 5]) {
+    const key = "2027-01-" + w, ex = B.exam(chs, st, key, per), ex2 = B.exam(chs, st, key, per);
+    if (JSON.stringify(ex) !== JSON.stringify(ex2)) err("exam", key, "同一週出的題目不固定");
+    chs.forEach(ch => { const got = ex.filter(x => x.ch === ch), n = B.G.filter(g => g.ch === ch).length;
+      if (got.length !== Math.min(per, n)) err("exam", key, `${ch} 出了 ${got.length} 題，應該是 ${Math.min(per, n)}`);
+      if (new Set(got.map(x => x.id)).size !== got.length) err("exam", key, ch + " 題目重複");
+      if (got.some(x => B.GM[x.id].ch !== ch)) err("exam", key, ch + " 混到別章的題目"); });
+    ex.forEach((x, i) => { B.build(x.id, x.s); if (i % 3 === 0) B.record(st, x.id, i % 2 === 0, key, w); });
+  } }
+console.log(`\n${B.SUBJ.length} 本筆記本、${B.CH.length} 章、${B.G.length} 個模板，各跑 ${N} 組；選題模擬 120 天、模擬考 30 週（單日錯題最多 ${maxWeak} 題）：${fail ? fail + " 個錯誤" : "全部通過"}`);
 process.exit(fail ? 1 : 0);

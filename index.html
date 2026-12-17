@@ -77,14 +77,25 @@ button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg);bord
 .tcard ul{margin:8px 0 12px;padding-inline-start:1.2em}.tcard li{margin-bottom:6px}.tcard li.hit{color:var(--rt)}
 .chs{margin-top:12px}
 .note{color:var(--mute);font-size:14px;max-width:46em}
+button:disabled{opacity:.4;cursor:default}
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:20px;margin:14px 0 28px}
+.tool{display:flex;flex-direction:column;align-items:stretch;text-align:start;gap:8px;padding:18px 20px;border-radius:16px;background:light-dark(var(--c),var(--cd));box-shadow:6px 6px 0 var(--line);font-weight:500;transition:transform .12s,box-shadow .12s}
+.tool:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}.tool:active{transform:translate(3px,3px);box-shadow:3px 3px 0 var(--line)}
+.tool b{font-size:26px;line-height:1.15;font-weight:900}.tool .bs{margin-top:10px}
+.qnav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 16px}.qnav button{min-width:44px;padding:4px 8px;font-size:15px;font-variant-numeric:tabular-nums}.qnav .done{background:var(--soft)}.qnav button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.subm{margin-top:20px;border-top:2px solid var(--line);padding-top:14px}
+.rev{border:2px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:12px}.rev.bad{border-color:var(--r)}.rev ol{margin:6px 0 0;padding-inline-start:1.3em}.rev li{margin-bottom:6px}.rev .tq{font-size:17px;margin:4px 0 8px}
+.fct{font-size:26px;margin:12px 0 14px}.fc ul{margin:0 0 14px;padding-inline-start:1.2em}.fc .f{margin-bottom:12px}
+.prog{height:8px;border-radius:4px;background:var(--soft);border:1px solid var(--line);margin:10px 0 14px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ink)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="home" class="home">
-<header class="band"><div class="in"><h1>物理複習筆記本</h1><p class="lead">《大學物理學精要》講義・每本筆記本每天 8 題</p></div></header>
+<header class="band"><div class="in"><h1>物理複習筆記本</h1><p class="lead">《大學物理學精要》講義・平日各筆記本每天 8 題，每週一次全科模擬考</p></div></header>
 <main class="band" style="padding-top:0"><div class="in"><div class="books" id="books"></div>
-<p class="note">點一本筆記本進去，可以做每日 8 題、看各單元常見陷阱和重點卡。作答紀錄只存在這台裝置的瀏覽器裡。<br><span style="opacity:.6">版本 v4（2026/12，含 Ch18 磁場）</span></p></div></main>
+<h2>全科複習</h2><div class="tools" id="tools"></div>
+<p class="note">點一本筆記本進去，可以做每日 8 題、看各單元常見陷阱和重點卡；「全科複習」可以考每週模擬考、快速翻完所有重點卡。作答紀錄只存在這台裝置的瀏覽器裡。<br><span style="opacity:.6">版本 v5（2026/12，新增每週模擬考、重點卡快速翻閱）</span></p></div></main>
 </div>
 <div id="nb" hidden>
 <header class="band hero"><div class="in">
@@ -95,6 +106,15 @@ button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg);bord
 </div></header>
 <main class="band"><div class="in"><div id="p-traps"></div><div id="p-cards"></div><div id="p-stats"></div>
 <p class="note" style="margin-top:32px">題目依《大學物理學精要》講義整理。作答紀錄只存在這台裝置的瀏覽器裡。</p></div></main>
+</div>
+
+<div id="tool" hidden>
+<header class="band hero"><div class="in">
+<button id="tool-home" class="ghost">← 所有筆記本</button>
+<h1 id="tName"></h1><p id="tSub" style="font-weight:500;margin:6px 0 20px"></p>
+<div id="tBody" aria-live="polite"></div>
+</div></header>
+<main class="band"><div class="in" id="tMore"></div></main>
 </div>
 
 <script src="vendor/katex/katex.min.js"></script>

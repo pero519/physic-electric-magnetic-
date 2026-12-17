@@ -81,6 +81,10 @@ function pick(pool, st, date, n = 8) {
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(f() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out.map(o => ({ id: o.g.id, s: Math.floor(f() * 2 ** 31), weak: o.need > 0 }));
 }
+/* 模擬考：chs 依順序的章節 id，每章各出 per 題（錯題優先、其次最久沒考）；同一個 key（週）結果固定 */
+function exam(chs, st, key, per) {
+  return chs.flatMap(ch => pick(G.filter(g => g.ch === ch), st, key + ch, per).map(x => ({ id: x.id, s: x.s, ch })));
+}
 /* 記錄作答：答錯 need=2；答對 need-1，但同一天最多算一次（避免當天重練馬上洗掉錯題） */
 function record(st, id, ok, date, now) {
   const c = st[id] || (st[id] = { need: 0, t: 0 });
@@ -89,6 +93,6 @@ function record(st, id, ok, date, now) {
   c.t = now;
   return c;
 }
-return { record, R, num, mul, qs, add, subject, SUBJ, CH, CARDS, G, GM, rng, hash, distinct, build, pick };
+return { record, R, num, mul, qs, add, subject, SUBJ, CH, CARDS, G, GM, rng, hash, distinct, build, pick, exam };
 })();
 if (typeof module !== "undefined") module.exports = BANK;
