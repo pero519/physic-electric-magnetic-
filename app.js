@@ -11,7 +11,7 @@ const chOf = sid => B.CH.filter(c => c.sub === sid);
 /* 狀態：learned 已學章節、st 各觀念的錯題與最近考試時間、days 各筆記本今天的 8 題、extras 重練、
    hists 各筆記本每日成績、stat 各章答對、cards 重點卡燈號、tr 各觀念踩過的陷阱 {id:{錯因:次數}} */
 const KEY = "phys-daily8-v1";
-let S = { learned: {}, st: {}, days: {}, extras: {}, hists: {}, stat: {}, cards: {}, tr: {}, exam: null, examX: null, exams: [], exN: 3, exOff: {}, flash: null, calc: false, log: [], goals: [], bak: "" };
+let S = { zk: null, zkReal: {}, learned: {}, st: {}, days: {}, extras: {}, hists: {}, stat: {}, cards: {}, tr: {}, exam: null, examX: null, exams: [], exN: 3, exOff: {}, flash: null, calc: false, log: [], goals: [], bak: "" };
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.st) S = Object.assign(S, o); } catch (e) {}
 /* 舊版只有一本（電磁學）：搬進 days/hists */
 if (S.day) { S.days.em = S.days.em || S.day; delete S.day; }
@@ -66,9 +66,10 @@ function home() {
   const lu = S.log.filter(e => !e.done).length, bd = S.bak ? -daysTo(S.bak) : null, used = Object.keys(S.st).length || S.log.length;
   $("tools").innerHTML = card("exam", "每個已學章節各出幾題，交卷後一起檢討", exS, `${exChs().length} 章`) + card("flash", "每天把所有重點卡翻一輪，不熟的抽題考", flS, `${nc} 張卡${nr ? `・不熟 ${nr}` : ""}`)
     + card("log", "記下習題、考古題的錯題，看哪章錯最多", S.log.length ? `還沒訂正 ${lu} 題` : "還沒有錯題", `共 ${S.log.length} 題`)
+    + (() => { const T = zTarget(); return card("zk", "台成清交電資學院考古題、報名與錄取率、考試時程", T ? `${T.s.short}${T.dn}` : "還沒選目標學系", T ? T.subs.join("・") : "4 校・11 系"); })()
     + card("set", "考試倒數、作答方式、備份紀錄", bd === null ? (used ? "⚠ 還沒備份過" : "還沒備份過") : bd > 7 ? `⚠ ${bd} 天沒備份了` : `${bd ? bd + " 天前" : "今天"}備份過`, S.calc ? "計算題模式" : "選擇題模式");
-  const gs = S.goals.filter(x => daysTo(x.d) >= 0).sort((a, b) => a.d < b.d ? -1 : 1);
-  $("cdn").innerHTML = gs.length ? `<span>距離 <b>${esc(gs[0].n)}</b> 還有</span> <b class="big">${daysTo(gs[0].d)}</b> <span>天</span>${gs.slice(1).map(x => `<small>${esc(x.n)} ${daysTo(x.d)} 天</small>`).join("")}` : `<button class="mini" data-tool="set">設定考試日期，開始倒數</button>`;
+  const gs = S.goals.filter(x => daysTo(x.d) >= 0).sort((a, b) => a.d < b.d ? -1 : 1), T = zTarget();
+  $("cdn").innerHTML = (T ? `<button class="mini" data-tool="zk">目標：${esc(T.s.short + T.dn)}（${T.subs.join("・")}）</button> ` : "") + (gs.length ? `<span>距離 <b>${esc(gs[0].n)}</b> 還有</span> <b class="big">${daysTo(gs[0].d)}</b> <span>天</span>${gs.slice(1).map(x => `<small>${esc(x.n)} ${daysTo(x.d)} 天</small>`).join("")}` : `<button class="mini" data-tool="set">設定考試日期，開始倒數</button>`);
 }
 
 /* 每日 8 題 */
@@ -193,7 +194,7 @@ function stats() {
 }
 
 /* ===== 全科複習：每週模擬考、重點卡快速翻閱（#exam、#flash） ===== */
-const TOOLS = { exam: { name: "每週模擬考", c: "#9be7c4", cd: "#123a2a" }, flash: { name: "重點卡快速翻閱", c: "#a7c7ff", cd: "#14264a" }, log: { name: "錯題本", c: "#ffcc80", cd: "#4a3010" }, set: { name: "設定與備份", c: "#e4e1d6", cd: "#2c2a24" } };
+const TOOLS = { exam: { name: "每週模擬考", c: "#9be7c4", cd: "#123a2a" }, flash: { name: "重點卡快速翻閱", c: "#a7c7ff", cd: "#14264a" }, log: { name: "錯題本", c: "#ffcc80", cd: "#4a3010" }, set: { name: "設定與備份", c: "#e4e1d6", cd: "#2c2a24" }, zk: { name: "轉學考目標", c: "#b9c6e8", cd: "#12284a" } };
 const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 /* 這週的星期一 */
 const weekOf = d => { const x = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return ymd(x); };
@@ -213,7 +214,7 @@ function toolView() {
   const t = TOOLS[V.tool];
   document.documentElement.style.setProperty("--c", t.c); document.documentElement.style.setProperty("--cd", t.cd);
   $("tName").textContent = t.name;
-  ({ exam: exView, flash: flView, log: logView, set: setView })[V.tool]();
+  ({ exam: exView, flash: flView, log: logView, set: setView, zk: zkView })[V.tool]();
 }
 
 /* 每週模擬考 */
@@ -362,7 +363,7 @@ function logView() {
   const top = Object.entries(by).sort((a, b) => b[1][1] - a[1][1] || b[1][0] - a[1][0]), mx = Math.max(1, ...top.map(x => x[1][0]));
   const list = L.filter(e => (!logF.only || !e.done) && (!logF.ch || e.ch === logF.ch)).slice().reverse();
   $("tSub").textContent = L.length ? `共 ${L.length} 題・還沒訂正 ${L.filter(e => !e.done).length} 題` : "記下寫習題、考古題時錯的題目";
-  $("tBody").innerHTML = `<details class="quiz logf" ${L.length ? "" : "open"}><summary><b>＋ 新增一題錯題</b></summary>
+  $("tBody").innerHTML = `<details class="quiz logf" ${L.length && !logPre ? "" : "open"}><summary><b>＋ 新增一題錯題</b></summary>
 <label class="fl"><span>來源</span><input id="lgSrc" placeholder="例：112 台綜大 第 3 題、老師習題 18-23"></label>
 <label class="fl"><span>章節</span><select id="lgCh">${B.SUBJ.map(s => `<optgroup label="${esc(s.name)}">${s.plan.map(([id, nm]) => `<option value="${id}">${esc(nm)}</option>`).join("")}</optgroup>`).join("")}<option value="other">其他</option></select></label>
 <div class="fl"><span>錯在哪裡（可複選）</span><div class="row">${TAGS.map(t => `<button data-lgtag="${t}" aria-pressed="false">${t}</button>`).join("")}</div></div>
@@ -380,6 +381,7 @@ ${Object.keys(tg).length ? `<p style="margin-top:10px"><b>錯誤類型：</b>${O
 ${e.note ? `<p style="white-space:pre-wrap;margin-top:6px">${esc(e.note)}</p>` : ""}${e.img ? `<img class="lgimg" data-img="${e.id}" alt="錯題照片">` : ""}
 <div class="row" style="margin-top:10px"><button class="mini" data-lgdone="${e.id}">${e.done ? "改回還沒訂正" : "訂正好了"}</button><button class="mini" data-lgagain="${e.id}">又錯一次</button>${has ? `<button class="mini" data-lgpr="${e.ch}">練這章的題目</button>` : ""}<button class="mini" data-lgdel="${e.id}">${logDel === e.id ? "確定刪除？" : "刪除"}</button></div></article>`; }).join("") || `<p class="mute">沒有符合的錯題。</p>`}</div>` : `<p class="note">寫老師的習題和歷屆試題時，錯的題目記在這裡。會依章節統計哪一章錯最多，也可以直接用那一章的題目練習。</p>`;
   document.querySelectorAll("img[data-img]").forEach(im => IDB.get(im.dataset.img).then(u => { if (u) im.src = u; else im.remove(); }).catch(() => im.remove()));
+  if (logPre) { $("lgSrc").value = logPre; logPre = null; const i = $("lgSrc"); i.focus(); i.setSelectionRange(i.value.length - 2, i.value.length - 2); }
   const f = $("lgFilt"); if (f) f.onchange = () => { logF.ch = f.value; logView(); };
   const fi = $("lgImg"); if (fi) fi.onchange = () => { const file = fi.files[0]; if (!file) return; $("lgImgS").textContent = "處理中…"; shrink(file).then(u => { logPhoto = u; $("lgImgS").textContent = "已選一張照片"; }).catch(() => { logPhoto = null; $("lgImgS").textContent = "這張照片讀不出來，換一張試試"; }); };
 }
@@ -397,19 +399,20 @@ function logPractice(ch) {
 
 /* ===== 設定：考試倒數、作答方式、備份 ===== */
 const daysTo = d => Math.round((new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - new Date(+today().slice(0, 4), +today().slice(5, 7) - 1, +today().slice(8, 10))) / 864e5);
-let imp = null;
+let imp = null, goalPre = null;
 function setView() {
   const g = S.goals.slice().sort((a, b) => a.d < b.d ? -1 : 1);
   $("tSub").textContent = "考試日期、作答方式、備份";
   $("tBody").innerHTML = `<div class="quiz"><h2>考試倒數</h2><p class="mute">首頁會顯示離最近一場考試還有幾天。</p>
 ${g.length ? `<ul class="goals">${g.map(x => { const n = daysTo(x.d); return `<li><b>${esc(x.n)}</b><span>${x.d.replace(/-/g, "/")}・${n > 0 ? `還有 ${n} 天` : n === 0 ? "就是今天" : "已經考完"}</span><button class="mini" data-gdel="${esc(x.n + "|" + x.d)}">刪除</button></li>`; }).join("")}</ul>` : ""}
-<div class="gadd"><label class="fl"><span>考試名稱</span><input id="gN" placeholder="例：台綜大轉學考"></label><label class="fl"><span>日期</span><input id="gD" type="date" min="${today()}"></label><button id="gAdd" class="main">加入</button></div></div>
+<div class="gadd"><label class="fl"><span>考試名稱</span><input id="gN" placeholder="例：台綜大轉學考" value="${esc(goalPre || "")}"></label><label class="fl"><span>日期</span><input id="gD" type="date" min="${today()}"></label><button id="gAdd" class="main">加入</button></div></div>
 <div class="quiz" style="margin-top:16px"><h2>作答方式</h2><p class="mute" style="margin-bottom:10px">計算題模式：能用數字作答的題目改成自己輸入答案，再用閱卷標準給自己打分數；其他題目照樣是選擇題。每日 8 題和模擬考都適用。</p>${modeRow()}</div>`;
   $("tMore").innerHTML = `<h2>備份</h2><p class="mute">作答紀錄、錯題本和照片都只存在這台裝置。刪掉 app、換裝置或清除網站資料就會不見，建議每週備份一次，存到「檔案」或雲端硬碟。</p>
 <p style="margin:10px 0;font-weight:700">${S.bak ? `上次備份：${S.bak.replace(/-/g, "/")}（${-daysTo(S.bak)} 天前）` : "還沒有備份過"}</p>
 <div class="row"><button id="bkOut" class="main">匯出備份檔</button><label class="filebtn">從備份檔還原<input id="bkIn" type="file" accept=".json,application/json"></label></div>
 <div id="bkMsg" style="margin-top:12px">${imp ? `<p class="trap">會用 ${imp.at ? imp.at.slice(0, 10).replace(/-/g, "/") : ""} 的備份取代這台裝置目前的所有紀錄。確定嗎？</p><div class="row" style="margin-top:8px"><button id="bkYes" class="main">確定還原</button><button id="bkNo">取消</button></div>` : ""}</div>
 <p class="note" style="margin-top:28px">在 Claude 裡開的版本和主畫面 app 的紀錄是分開的，可以用備份檔互相搬。</p>`;
+  if (goalPre) { goalPre = null; $("gD").focus(); }
   const fi = $("bkIn"); if (fi) fi.onchange = () => { const f = fi.files[0]; if (!f) return; f.text().then(t => { const o = JSON.parse(t); if (!o || o.app !== "phys-notebook" || !o.data || !o.data.st) throw 0; imp = o; setView(); }).catch(() => { $("bkMsg").innerHTML = `<p class="trap">這不是物理複習筆記本的備份檔。</p>`; }); };
 }
 async function bkOut() {
@@ -426,6 +429,77 @@ async function bkIn() {
   for (const [k, v] of Object.entries(o.img || {})) { try { await IDB.put(k, v); } catch (e) {} }
   localStorage.setItem(KEY, JSON.stringify(o.data)); location.hash = ""; location.reload();
 }
+
+/* ===== 轉學考目標：台成清交電資學院考古題索引、報名與錄取、考試時程、官方連結 ===== */
+const ZS = [
+ { id: "ntu", name: "臺灣大學", short: "台大", col: "電機資訊學院", c: "#c0392b", url: "https://www.aca.ntu.edu.tw/", lib: "https://exam.lib.ntu.edu.tw/", d: [["電機工程學系", "ee", 420, 8], ["資訊工程學系", "cs", 460, 7]] },
+ { id: "ncku", name: "成功大學", short: "成大", col: "電機資訊學院", c: "#d98300", url: "https://adms-acad.ncku.edu.tw/", lib: "https://adms-acad.ncku.edu.tw/", d: [["電機工程學系", "ee", 330, 14], ["資訊工程學系", "cs", 350, 12], ["光電科學與工程學系", "opt", 150, 12]] },
+ { id: "nthu", name: "清華大學", short: "清大", col: "電機資訊學院", c: "#7445b0", url: "https://adms.site.nthu.edu.tw/", lib: "https://www.lib.nthu.edu.tw/", d: [["電機工程學系", "ee", 300, 10], ["資訊工程學系", "cs", 340, 9], ["電機資訊學院學士班", "ug", 150, 8]] },
+ { id: "nycu", name: "陽明交通大學", short: "陽明交大", col: "電機學院・資訊學院", c: "#1f74c4", url: "https://exam.nycu.edu.tw/", lib: "https://exam.nycu.edu.tw/", d: [["電機工程學系", "ee", 360, 12], ["光電工程學系", "opt", 140, 12], ["資訊工程學系", "cs", 400, 10]] }];
+const ZSUB = { ee: ["微積分", "普通物理", "線性代數"], cs: ["微積分", "線性代數", "計算機概論"], opt: ["微積分", "普通物理"], ug: ["微積分", "普通物理"] };
+const ZCAT = { ee: "電機", cs: "資工", opt: "光電", ug: "電資學士班" };
+const ZY = [105, 106, 107, 108, 109, 110, 111, 112, 113, 114];
+const zSch = id => ZS.find(s => s.id === id), zDep = (s, dn) => s && s.d.find(x => x[0] === dn);
+/* 示範數據（固定亂數），使用者可以輸入實際數字覆蓋 */
+const ZDEMO = {}; { let seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  ZS.forEach(s => s.d.forEach(([dn, , base, seat]) => { ZDEMO[s.id + "|" + dn] = ZY.map((y, i) => { const ap = Math.round(base * (0.82 + i * 0.04) * (0.9 + r() * 0.2)), ad = Math.max(2, Math.round(seat * (0.85 + r() * 0.3))); return { y, ap, ad }; }); })); }
+const zStat = key => ZDEMO[key].map(x => { const re = ((S.zkReal || {})[key] || {})[x.y]; return re ? { y: x.y, ap: re[0], ad: re[1], real: true } : { ...x, real: false }; }).map(x => ({ ...x, r: x.ad / x.ap * 100 }));
+let zkT = "papers", zkF = { s: "all", d: "all", y: "all", q: "" }, logPre = null;
+const zTarget = () => { const t = S.zk, s = t && zSch(t.s), d = zDep(s, t && t.d); return d ? { s, dn: d[0], k: d[1], subs: ZSUB[d[1]] } : null; };
+const zOpt = (arr, cur) => arr.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(t)}</option>`).join("");
+function zkView() {
+  const T = zTarget();
+  $("tSub").textContent = T ? `目標：${T.s.short}${T.dn}` : "台成清交電資學院・十年考古題與錄取率";
+  const sid = T ? T.s.id : (S.zk && S.zk.s) || "ntu", sch = zSch(sid);
+  const phys = T && T.subs.includes("普通物理"), books = B.SUBJ.filter(s => learnedOf(s).length).map(s => s.name);
+  $("tBody").innerHTML = `<div class="quiz"><h2>我的目標學系</h2><p class="mute">選好之後，首頁會顯示目標和考科；考古題、錄取率會先帶出這個系。</p>
+<div class="gadd" style="margin-top:12px"><label class="fl"><span>學校</span><select id="zkS">${zOpt(ZS.map(s => [s.id, s.name]), sid)}</select></label>
+<label class="fl"><span>學系</span><select id="zkD"><option value="">請選擇</option>${zOpt(sch.d.map(d => [d[0], d[0]]), T ? T.dn : "")}</select></label></div>
+${T ? `<div class="row" style="margin-top:14px;align-items:center;gap:6px"><b>考科：</b>${T.subs.map(x => `<span class="tag">${x}</span>`).join("")}</div>
+<p class="${phys ? "" : "mute"}" style="margin-top:8px">${phys ? `普通物理要考：每天在${books.length ? books.join("、") : "各筆記本"}各做 8 題，一個小時跑完全部觀念；歷屆題錯的記進錯題本。` : "這個系的筆試不考普通物理，每日 8 題可以當作基礎複習，主力放在其他考科。"}</p>
+<div class="row" style="margin-top:14px"><button id="zkGoal" class="main">加入考試倒數</button><a class="mini zlink" href="${T.s.url}" target="_blank" rel="noopener">${T.s.short}招生網站</a><a class="mini zlink" href="${T.s.lib}" target="_blank" rel="noopener">${T.s.short}考古題系統</a></div>` : ""}</div>
+<nav class="tabs" style="margin-top:22px">${[["papers", "考古題"], ["stats", "報名與錄取"], ["time", "考試時程"], ["off", "官方連結"]].map(([k, n]) => `<button data-zkt="${k}" aria-pressed="${zkT === k}">${n}</button>`).join("")}</nav>`;
+  $("tMore").innerHTML = ({ papers: zkPapers, stats: zkStats, time: zkTime, off: zkOff })[zkT](T);
+  const on = (id, f) => { const e = $(id); if (e) e.onchange = f; };
+  on("zkS", () => { S.zk = { s: $("zkS").value, d: "" }; save(); zkView(); });
+  on("zkD", () => { S.zk = { s: $("zkS").value, d: $("zkD").value }; if (S.zk.d) { zkF.s = S.zk.s; zkF.d = S.zk.d; } save(); zkView(); });
+  on("zpS", () => { zkF.s = $("zpS").value; zkF.d = "all"; zkView(); }); on("zpD", () => { zkF.d = $("zpD").value; zkView(); }); on("zpY", () => { zkF.y = $("zpY").value; zkView(); });
+  const q = $("zpQ"); if (q) q.oninput = () => { zkF.q = q.value; const p = q.selectionStart; zkView(); const n = $("zpQ"); n.focus(); n.setSelectionRange(p, p); };
+}
+function zkPapers() {
+  const depts = zkF.s === "all" ? [...new Set(ZS.flatMap(s => s.d.map(d => d[0])))] : zSch(zkF.s).d.map(d => d[0]), q = zkF.q.trim();
+  const rows = []; ZS.forEach(s => s.d.forEach(([dn, k]) => ZY.forEach(y => rows.push({ y, s, dn, sub: ZSUB[k] }))));
+  const got = rows.filter(p => (zkF.s === "all" || p.s.id === zkF.s) && (zkF.d === "all" || p.dn === zkF.d) && (zkF.y === "all" || p.y == zkF.y) && (!q || p.sub.some(x => x.includes(q)) || p.dn.includes(q))).sort((a, b) => b.y - a.y);
+  return `<h2>歷屆考古題索引</h2><p class="mute">民國 105–114 學年度。試題著作權屬各校，點「查看試題」到該校官方系統下載原卷；寫完有錯的普物題目按「記錯題」存進錯題本。</p>
+<div class="gadd" style="margin:14px 0"><label class="fl"><span>學校</span><select id="zpS">${zOpt([["all", "全部學校"], ...ZS.map(s => [s.id, s.name])], zkF.s)}</select></label>
+<label class="fl"><span>學系</span><select id="zpD">${zOpt([["all", "全部學系"], ...depts.map(d => [d, d])], zkF.d)}</select></label>
+<label class="fl"><span>學年度</span><select id="zpY">${zOpt([["all", "全部年度"], ...ZY.slice().reverse().map(y => [y, y + " 學年度"])], zkF.y)}</select></label>
+<label class="fl"><span>搜尋科目</span><input id="zpQ" type="search" value="${esc(zkF.q)}" placeholder="例如：普通物理"></label></div>
+<p class="mute">共 ${got.length} 筆（${got.reduce((a, p) => a + p.sub.length, 0)} 科）${got.length > 40 ? "，先顯示最新 40 筆，可以再縮小範圍" : ""}</p>
+<div class="zpl">${got.slice(0, 40).map(p => `<article class="zp" style="--zc:${p.s.c}"><div><b>${p.y} 學年度・${p.s.short}</b> ${esc(p.dn)}</div><div class="row" style="gap:6px;margin-top:6px">${p.sub.map(x => `<span class="tag">${x}</span>`).join("")}</div>
+<div class="row" style="margin-top:10px"><a class="mini zlink" href="${p.s.lib}" target="_blank" rel="noopener">查看試題</a>${p.sub.includes("普通物理") ? `<button class="mini" data-zklog="${esc(`${p.y} ${p.s.short}${p.dn.replace(/工程學系|科學與工程學系|學系/, "")} 普物 第  題`)}">記錯題</button>` : ""}</div></article>`).join("") || `<p class="mute">找不到符合的試題，試試其他關鍵字。</p>`}</div>`;
+}
+function zkStats(T) {
+  const s = T ? T.s : zSch((S.zk && S.zk.s) || "ntu"), dn = T ? T.dn : s.d[0][0], key = s.id + "|" + dn, d = zStat(key), last = d[d.length - 1], prev = d[d.length - 2], avg = d.reduce((a, x) => a + x.r, 0) / d.length, max = Math.max(...d.map(x => x.ap)), nReal = d.filter(x => x.real).length;
+  const k = zDep(s, dn)[1], cmp = ZS.map(o => { const m = o.d.find(x => x[1] === k); if (!m) return null; return { o, dn: m[0], ...zStat(o.id + "|" + m[0]).at(-1) }; }).filter(Boolean).sort((a, b) => a.r - b.r), rmax = Math.max(...cmp.map(x => x.r));
+  return `<h2>${s.short}${esc(dn)}：近十年報名與錄取</h2>
+<p class="trap" style="margin:10px 0">${nReal === d.length ? "全部是你輸入的實際數字。" : nReal ? `${nReal} 年是你輸入的實際數字，其他年仍是示範數據。` : "目前是示範數據，只用來展示版面；請用下面的「輸入實際數字」換成各校簡章和放榜公告的數字。"}</p>
+${T ? "" : `<p class="mute">還沒選目標學系，先顯示${s.short}${esc(dn)}。</p>`}
+<div class="zbig"><div><b>${last.ap}</b><span>114 報名（${last.ap - prev.ap >= 0 ? "+" : ""}${last.ap - prev.ap}）</span></div><div><b>${last.ad}</b><span>114 錄取</span></div><div class="hot"><b>${last.r.toFixed(1)}%</b><span>114 錄取率</span></div><div><b>${avg.toFixed(1)}%</b><span>十年平均</span></div></div>
+<div class="zcols" style="--zc:${s.c}">${d.map(x => `<div title="${x.y}：報名 ${x.ap}、錄取 ${x.ad}、錄取率 ${x.r.toFixed(1)}%${x.real ? "" : "（示範）"}"><em>${x.r.toFixed(1)}%</em><i class="ap ${x.real ? "" : "demo"}" style="height:${x.ap / max * 100}%"><i class="ad" style="height:${Math.max(x.ad / x.ap * 100, 3)}%"></i></i><small>${x.y}</small></div>`).join("")}</div>
+<p class="mute" style="font-size:13px">淺色柱是報名人數、深色是錄取人數、柱頂是錄取率；斜線柱是示範數據。</p>
+<h3 style="margin-top:24px">${ZCAT[k]}類四校 114 學年度錄取率</h3>
+<div class="lgbars" style="margin-top:8px">${cmp.map(x => `<div><span>${x.o.short} ${esc(x.dn)}</span><span class="lb"><i style="width:${x.r / rmax * 100}%;background:${x.o.c}"></i></span><span>${x.r.toFixed(1)}%${x.real ? "" : "*"}</span></div>`).join("")}</div>
+<p class="mute" style="font-size:13px">* 示範數據。${cmp.length < 4 ? "其餘學校沒有同類學系。" : ""}</p>
+<details class="quiz" style="margin-top:22px"><summary><b>輸入實際數字（${s.short}${esc(dn)}）</b></summary><p class="mute" style="margin:8px 0">只填你查到的年份；空白的年份會繼續用示範數據。</p>
+<div class="zin">${ZY.map(y => { const re = ((S.zkReal || {})[key] || {})[y] || []; return `<span>${y}</span><input inputmode="numeric" id="zr-${y}-a" value="${re[0] || ""}" placeholder="報名" aria-label="${y} 報名人數"><input inputmode="numeric" id="zr-${y}-d" value="${re[1] || ""}" placeholder="錄取" aria-label="${y} 錄取人數">`; }).join("")}</div>
+<button id="zkReal" class="main" data-key="${esc(key)}" style="margin-top:12px">儲存</button></details>`;
+}
+const zkTime = () => `<h2>一年一次，時程要抓準</h2><p class="mute">四校轉學考多在暑假舉行，以下是往年大致時程，實際日期以當年簡章為準。確定日期後到「設定與備份」加入考試倒數。</p>
+<ol class="zstep">${[["約 4–5 月", "公告簡章", "確認名額、考科與資格（修業學分、年級）"], ["約 5–6 月", "網路報名", "繳費、上傳成績單，部分學系需審查資料"], ["約 7 月上旬", "筆試", "多為兩科、每科 100 分鐘，部分系加面試"], ["約 7 月下旬", "放榜", "正取報到，備取依序遞補"], ["約 8–9 月", "報到與抵免", "辦理學分抵免，9 月新學期入學"]].map(([t, b, s]) => `<li><small>${t}</small><b>${b}</b><span>${s}</span></li>`).join("")}</ol>`;
+const zkOff = () => `<h2>各校官方招生入口</h2><p class="mute">簡章、考古題與放榜名單以官方公告為準。</p>
+<div class="zoff">${ZS.map(s => `<a href="${s.url}" target="_blank" rel="noopener" style="--zc:${s.c}"><b>${s.name}</b><span>${s.col}・${s.d.map(d => d[0].replace(/學系$/, "")).join("、")}</span><small>${s.url.replace("https://", "")}</small></a>`).join("")}</div>
+<p class="note" style="margin-top:22px">本頁不是各校官方網站。陽明交大為電機學院與資訊學院。</p>`;
 
 function toolClick(b) {
   const d = b.dataset, E = curE(), F = S.flash;
@@ -461,6 +535,13 @@ function toolClick(b) {
   else if (b.id === "bkOut") bkOut();
   else if (b.id === "bkYes") bkIn();
   else if (b.id === "bkNo") { imp = null; setView(); }
+  else if (d.zkt) { zkT = d.zkt; zkView(); }
+  else if (b.id === "zkGoal") { const T = zTarget(); goalPre = `${T.s.short}${T.dn}轉學考`; goT("set"); }
+  else if (d.zklog) { logPre = d.zklog; goT("log"); }
+  else if (b.id === "zkReal") { const key = d.key, o = {}; let bad = false;
+    ZY.forEach(y => { const a = $(`zr-${y}-a`).value.trim(), c = $(`zr-${y}-d`).value.trim(); if (!a && !c) return; const A = +a, C = +c; if (!(A > 0 && C > 0 && C <= A && Number.isInteger(A) && Number.isInteger(C))) bad = true; else o[y] = [A, C]; });
+    if (bad) { b.textContent = "有一年的數字不對（要是正整數，錄取不能比報名多）"; return true; }
+    S.zkReal = S.zkReal || {}; S.zkReal[key] = o; save(); zkView(); }
   else return false;
   return true;
 }

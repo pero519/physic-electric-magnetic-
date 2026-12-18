@@ -104,6 +104,18 @@ textarea{resize:vertical}
 .gadd{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}.gadd .fl{margin:0}@media (max-width:520px){.gadd{grid-template-columns:1fr}}
 .cdn{margin-top:14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-weight:700}.cdn .big{font-size:40px;line-height:1;font-weight:900}.cdn small{font-size:14px;color:var(--mute);margin-inline-start:8px}
 .prog{height:8px;border-radius:4px;background:var(--soft);border:1px solid var(--line);margin:10px 0 14px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ink)}
+.zlink{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:2px solid var(--line);border-radius:8px;text-decoration:none;color:inherit;font-weight:500}
+.zpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px}.zp{border:2px solid var(--line);border-left:8px solid var(--zc);border-radius:10px;padding:12px 14px}
+.zbig{display:flex;flex-wrap:wrap;gap:10px 28px;margin:14px 0 18px}.zbig b{display:block;font-size:28px;font-weight:900;line-height:1.1}.zbig span{font-size:13px;color:var(--mute)}.zbig .hot b{color:var(--rt)}
+.zcols{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;height:220px;align-items:end;border-bottom:2px solid var(--line);padding-top:22px}
+.zcols>div{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end}.zcols em{font-style:normal;font-size:11px;font-weight:700;text-align:center;white-space:nowrap}
+.zcols .ap{display:block;position:relative;background:color-mix(in srgb,var(--zc) 30%,transparent);border-radius:4px 4px 0 0}.zcols .ap.demo{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--zc) 30%,transparent) 0 5px,transparent 5px 9px)}
+.zcols .ad{display:block;position:absolute;left:0;right:0;bottom:0;background:var(--zc);border-radius:4px 4px 0 0}.zcols small{position:absolute;top:100%;left:0;right:0;text-align:center;font-size:11px;color:var(--mute);margin-top:4px}
+.zcols+p{margin-top:26px}
+.zin{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:center;max-width:420px}.zin input{min-height:40px}
+.zstep{list-style:none;padding:0;margin:18px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:16px}.zstep li{border-top:4px solid var(--line);padding-top:10px}.zstep li:last-child{border-color:var(--rt)}
+.zstep small{display:block;font-size:13px;font-weight:700;color:var(--rt)}.zstep b{display:block;font-size:18px}.zstep span{font-size:15px;color:var(--mute)}
+.zoff{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;margin-top:14px}.zoff a{display:block;padding:14px 16px;border:2px solid var(--line);border-left:8px solid var(--zc);border-radius:10px;text-decoration:none;color:inherit}.zoff b{display:block;font-size:17px}.zoff span{display:block;font-size:14px}.zoff small{color:var(--mute);word-break:break-all}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -112,7 +124,7 @@ textarea{resize:vertical}
 <header class="band"><div class="in"><h1>物理複習筆記本</h1><p class="lead">《大學物理學精要》講義・平日各筆記本每天 8 題，每週一次全科模擬考</p><p class="cdn" id="cdn"></p></div></header>
 <main class="band" style="padding-top:0"><div class="in"><div class="books" id="books"></div>
 <h2>全科複習</h2><div class="tools" id="tools"></div>
-<p class="note">點一本筆記本進去，可以做每日 8 題、看各單元常見陷阱和重點卡；「全科複習」可以考每週模擬考、快速翻完所有重點卡。作答紀錄只存在這台裝置的瀏覽器裡。<br><span style="opacity:.6">版本 v8（2026/12，新增熱力學筆記本：Ch12–14）</span></p></div></main>
+<p class="note">點一本筆記本進去，可以做每日 8 題、看各單元常見陷阱和重點卡；「全科複習」可以考每週模擬考、快速翻完所有重點卡，「轉學考目標」可以查台成清交電資學院的考古題和錄取率。作答紀錄只存在這台裝置的瀏覽器裡。<br><span style="opacity:.6">版本 v9（2026/12，新增轉學考目標：考古題索引、錄取率、考試時程）</span></p></div></main>
 </div>
 <div id="nb" hidden>
 <header class="band hero"><div class="in">
