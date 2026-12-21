@@ -1,6 +1,6 @@
 /* 筆記本（科目）清單。新增章節時：章節檔寫 sub:"科目id"，並確認章節 id 在 plan 裡。 */
 BANK.subject({ id: "em", name: "電磁學", c: "#ffd21f", cd: "#3a3208", cover: String.raw`\oint\vec E\cdot d\vec A=\dfrac{Q_{nec}}{\varepsilon_0}`,
-  plan: [["c15", "Ch15 電場與電位"], ["c16", "Ch16 直流電路"], ["c17", "Ch17 電容與介電質"], ["c18", "Ch18 磁場"], ["c19", "Ch19 電磁感應"]] });
+  plan: [["c15", "Ch15 電場與電位"], ["c16", "Ch16 直流電路"], ["c17", "Ch17 電容與介電質"], ["c18", "Ch18 磁場"], ["c19", "Ch19 電磁感應"], ["c20", "Ch20 交流電路"]] });
 BANK.subject({ id: "mp", name: "近代物理", c: "#5fd3c4", cd: "#0d3a35", cover: String.raw`E=hf=\dfrac{hc}{\lambda}`,
   plan: [["c24", "Ch24 近代物理簡介"]] });
 BANK.subject({ id: "rb", name: "剛體動力學", c: "#ff8a65", cd: "#4a1f12", cover: String.raw`\Sigma\tau=I\alpha`,
