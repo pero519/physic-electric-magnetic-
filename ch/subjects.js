@@ -9,3 +9,5 @@ BANK.subject({ id: "th", name: "熱力學", c: "#ff7a7a", cd: "#4a1616", cover: 
   plan: [["c12", "Ch12 溫度與熱量"], ["c13", "Ch13 熱力學第一定律"], ["c14", "Ch14 熵與熱力學第二定律"]] });
 BANK.subject({ id: "me", name: "力學", c: "#8fd14f", cd: "#1f3a0c", cover: String.raw`\Sigma\vec F=m\vec a`,
   plan: [["c4", "Ch4 牛頓運動定律"], ["c5", "Ch5 功與能"], ["c6", "Ch6 衝量與動量"]] });
+BANK.subject({ id: "og", name: "振盪、重力學、流體力學", c: "#6fa8ff", cd: "#13284a", cover: String.raw`\omega=\sqrt{\dfrac km}`,
+  plan: [["c8", "Ch8 振盪"], ["c9", "Ch9 重力"], ["c10", "Ch10 流體力學"]] });
