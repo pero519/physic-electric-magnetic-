@@ -17,6 +17,8 @@ try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.st) S = Object
 if (S.day) { S.days.em = S.days.em || S.day; delete S.day; }
 if (S.hist) { S.hists.em = (S.hists.em || []).concat(S.hist); delete S.hist; }
 if ("extra" in S) delete S.extra;
+/* v13：還沒讀的單元（振盪重力流體、波動光學）預設先不出題；讀完到「今日一小時」或章節成績打開 */
+if (!S.rd13) { ["c8", "c9", "c10", "c11", "c21", "c22", "c23"].forEach(id => { if (!(id in S.learned)) S.learned[id] = false; }); S.rd13 = 1; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const isLearned = id => id in S.learned ? S.learned[id] : B.CH.find(c => c.id === id).learned;
 const poolOf = sid => B.G.filter(g => B.CH.find(c => c.id === g.ch).sub === sid && isLearned(g.ch));
@@ -48,6 +50,8 @@ function render() {
 
 /* 首頁：筆記本封面 */
 function home() {
+  { const H = hToday(), pool = hPool(), st = !H ? "今天還沒開始" : H.step > 5 ? `今天完成了・用時 ${clock(H.sec)}` : `進行到第 ${H.step} 段「${HSTEP[H.step - 1][0]}」`;
+    $("hourBox").innerHTML = `<button class="tool hourb" data-tool="hour" style="--c:${TOOLS.hour.c};--cd:${TOOLS.hour.cd}"><b>今日一小時</b><span>錯題回收 → 重點卡 → ${isSun(today()) ? "每週模擬考" : `${HN} 題跨科混合`} → 今日陷阱 → 錯題觀念複習</span><span class="bs"><span>${st}</span><span>${hChs().length} 章已讀・${hCardsOf().length} 張卡・${pool.length} 個觀念</span></span></button>`; }
   $("books").innerHTML = B.SUBJ.map(s => {
     const have = s.plan.filter(p => CHN[p[0]]), pool = poolOf(s.id), D = S.days[s.id], t = today();
     const done = D && D.d === t ? D.items.filter(x => x.p !== undefined).length : 0, of = D && D.d === t ? D.items.length : Math.min(8, pool.length);
@@ -194,7 +198,7 @@ function stats() {
 }
 
 /* ===== 全科複習：每週模擬考、重點卡快速翻閱（#exam、#flash） ===== */
-const TOOLS = { exam: { name: "每週模擬考", c: "#9be7c4", cd: "#123a2a" }, flash: { name: "重點卡快速翻閱", c: "#a7c7ff", cd: "#14264a" }, log: { name: "錯題本", c: "#ffcc80", cd: "#4a3010" }, set: { name: "設定與備份", c: "#e4e1d6", cd: "#2c2a24" }, zk: { name: "轉學考目標", c: "#b9c6e8", cd: "#12284a" } };
+const TOOLS = { hour: { name: "今日一小時", c: "#ffb4a2", cd: "#4a1d12" }, exam: { name: "每週模擬考", c: "#9be7c4", cd: "#123a2a" }, flash: { name: "重點卡快速翻閱", c: "#a7c7ff", cd: "#14264a" }, log: { name: "錯題本", c: "#ffcc80", cd: "#4a3010" }, set: { name: "設定與備份", c: "#e4e1d6", cd: "#2c2a24" }, zk: { name: "轉學考目標", c: "#b9c6e8", cd: "#12284a" } };
 const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 /* 這週的星期一 */
 const weekOf = d => { const x = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return ymd(x); };
@@ -214,7 +218,7 @@ function toolView() {
   const t = TOOLS[V.tool];
   document.documentElement.style.setProperty("--c", t.c); document.documentElement.style.setProperty("--cd", t.cd);
   $("tName").textContent = t.name;
-  ({ exam: exView, flash: flView, log: logView, set: setView, zk: zkView })[V.tool]();
+  ({ hour: hView, exam: exView, flash: flView, log: logView, set: setView, zk: zkView })[V.tool]();
 }
 
 /* 每週模擬考 */
@@ -501,8 +505,182 @@ const zkOff = () => `<h2>各校官方招生入口</h2><p class="mute">簡章、�
 <div class="zoff">${ZS.map(s => `<a href="${s.url}" target="_blank" rel="noopener" style="--zc:${s.c}"><b>${s.name}</b><span>${s.col}・${s.d.map(d => d[0].replace(/學系$/, "")).join("、")}</span><small>${s.url.replace("https://", "")}</small></a>`).join("")}</div>
 <p class="note" style="margin-top:22px">本頁不是各校官方網站。陽明交大為電機學院與資訊學院。</p>`;
 
+/* ===== 今日一小時：錯題回收 → 重點卡 → 跨科混合題 → 今日陷阱 → 錯題觀念複習（#hour） =====
+   只用「已學完」的章節；開始後今天的題目固定。星期日第 3 段改考每週模擬考。 */
+const HSTEP = [["錯題回收", 5], ["重點卡翻閱", 10], ["跨科混合題", 30], ["今日陷阱", 3], ["錯題觀念複習", 12]], HSHORT = ["回收", "重點卡", "混合題", "陷阱", "複習"], HN = 18;
+const isSun = d => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).getDay() === 0;
+const hChs = () => B.SUBJ.flatMap(learnedOf);
+const hPool = () => { const c = hChs(); return B.G.filter(g => c.includes(g.ch)); };
+const hCardsOf = () => { const c = hChs(); return B.CARDS.filter(x => c.includes(x.ch)).sort((a, b) => c.indexOf(a.ch) - c.indexOf(b.ch)); };
+const hToday = () => S.hour && S.hour.d === today() && [...S.hour.rec.items, ...S.hour.mix.items].every(x => B.GM[x.id]) ? S.hour : null;
+const hWeek = () => S.exam && S.exam.w === weekOf(today()) ? S.exam : null;
+function hNew() {
+  const d = today(), pool = hPool(), st = id => S.st[id] || {};
+  const rec = pool.filter(g => (st(g.id).need || 0) > 0).sort((a, b) => (st(a.id).t || 0) - (st(b.id).t || 0)).slice(0, 4).map(g => ({ id: g.id, s: rnd(), weak: true }));
+  const sun = isSun(d), mixI = sun ? [] : B.pick(pool.filter(g => !rec.some(x => x.id === g.id)), S.st, d + "hour", HN);
+  S.hour = { d, sun, step: 1, sec: 0, last: Date.now(), rec: { i: 0, items: rec }, mix: { i: 0, items: mixI }, cards: hCardsOf().map(c => c.id), ci: 0, flip: false, cres: {}, traps: null, rev: null, fin: false };
+  save();
+}
+/* 目前作答中的題目：第 1、3 段是題組，第 5 段是錯題的「再做一題」 */
+const hCur = H => H.step === 1 ? H.rec.items[H.rec.i] : H.step === 3 ? H.mix.items[H.mix.i] : H.step === 5 && H.rev ? (H.rev.list[H.rev.i] || {}).re : null;
+function hView() {
+  const H = hToday();
+  if (!H) { hIntro(); return; }
+  tick(H); save();
+  const head = `<div class="hsteps">${HSTEP.map(([n, m], k) => `<span class="${k + 1 < H.step ? "done" : k + 1 === H.step ? "now" : ""}" title="${n}"><b>${k + 1}</b>${k === 2 && H.sun ? "模擬考" : HSHORT[k]}<small>約 ${m} 分</small></span>`).join("")}</div>`;
+  $("tSub").innerHTML = H.step > 5 ? `今天完成了・用時 ${clock(H.sec)}` : `第 ${H.step} / 5 段：${HSTEP[H.step - 1][0]}・已用 <span id="hclock">${clock(H.sec)}</span>`;
+  $("tMore").innerHTML = `<p class="note">只從「已學完」的章節出題（範圍：${hChs().length} 章）。每一段都可以按「跳過這一段」，今天的進度會保留，關掉再打開會接著做。</p>`;
+  const body = H.step === 1 ? hQuiz(H, H.rec, "錯題回收") : H.step === 2 ? hCards(H) : H.step === 3 ? (H.sun ? hSun(H) : hQuiz(H, H.mix, "跨科混合題")) : H.step === 4 ? hTraps(H) : H.step === 5 ? hRev(H) : hDone(H);
+  $("tBody").innerHTML = head + body;
+}
+function hIntro() {
+  const chs = hChs(), pool = hPool(), nc = hCardsOf().length, nw = pool.filter(g => ((S.st[g.id] || {}).need || 0) > 0).length, sun = isSun(today());
+  $("tSub").textContent = "今天還沒開始";
+  $("tBody").innerHTML = `<div class="quiz"><h2>今天的流程</h2>
+<ol class="hplan">${HSTEP.map(([n, m], k) => `<li><b>${n}</b><span class="mute">${[`以前答錯的觀念換數字重做（最多 4 題，目前有 ${nw} 個錯題）`, `已學章節的 ${nc} 張重點卡全部翻一輪，熟的卡一秒翻過`, sun ? "星期日：改考每週模擬考" : `${HN} 題，從 ${chs.length} 章裡挑最久沒考的觀念`, "你最近最常踩的 3–5 個陷阱", "今天每道錯題：看錯因 → 重點卡 → 換數字再做一題"][k]}</span><small>${k === 2 && sun ? "" : `約 ${m} 分`}</small></li>`).join("")}</ol>
+<h3>範圍：只出「已學完」的章節</h3><p class="mute">讀完一章就打開，隔天開始加進來（今天開始後範圍就固定了）。</p>
+<div class="chs">${B.SUBJ.map(s => `<div class="ch hch"><div><b>${esc(s.name)}</b></div><div class="row">${s.plan.filter(p => CHN[p[0]]).map(([id, nm]) => `<button data-hlearn="${id}" aria-pressed="${isLearned(id)}">${esc(nm.split(" ")[0])}${isLearned(id) ? " 已讀" : " 未讀"}</button>`).join("")}</div></div>`).join("")}</div>
+<h3>作答方式</h3>${modeRow()}
+<button id="hStart" class="main" style="width:100%;margin-top:18px" ${pool.length ? "" : "disabled"}>開始今日一小時</button></div>`;
+  $("tMore").innerHTML = hHist();
+}
+/* 題目（第 1、3 段，以及第 5 段的再做一題） */
+function hItem(H, it, lab, nI, nN, nextLab) {
+  const g = B.GM[it.id], b = B.build(it.id, it.s), ans = it.p !== undefined, u = unitOf(b), calc = ans ? it.va !== undefined : S.calc && u !== null;
+  return `<div class="quiz"><div class="qh"><span>${lab}</span><span>${nN ? `第 ${nI + 1} / ${nN} 題` : ""}</span></div>
+<div class="tag"><span class="lamp">${esc(subOfCh(g.ch).name)}・${esc(CHN[g.ch])}</span>${it.weak ? `<span class="lamp r">之前錯過</span>` : ""}</div>
+${ans ? "" : modeRow()}<p class="tq">${mix(b.q)}</p>
+${calc ? (ans ? `<div class="cres ${it.p === 0 ? "ok" : "no"}"><span>你的答案：${showNum(it)} ${u ? mix(u) : ""}</span><b>${it.p === 0 ? "正確" : "不對"}</b></div><p style="margin:10px 0 0"><b>正確答案：</b>${mix(b.o[0][0])}</p>`
+    : calcBox(u, it, "hq") + `<p id="hqMsg" class="trap" hidden></p><button id="hqGo" class="main" style="width:100%;margin-top:12px">送出答案</button>`)
+  : `<div class="opts">${b.ix.map(i => `<button data-hp="${i}" ${ans ? "disabled" : ""} class="${ans ? (i === 0 ? "ok" : i === it.p ? "no" : "") : ""}"><span>${mix(b.o[i][0])}</span>${ans ? (i === 0 ? "<b>正確答案</b>" : i === it.p ? "<b>你選的</b>" : "") : ""}</button>`).join("")}</div>`}
+${ans ? `<div class="why" role="status"><b>${it.p === 0 ? "答對了。" : "答錯了，一步一步看："}</b>
+${it.p > 0 ? `<p class="trap">${calc ? "你的數字剛好是這個常見錯誤" : "你選的"} ${mix(b.o[it.p][0])}：${mix(b.o[it.p][2])}</p>` : it.p < 0 ? `<p class="trap">你的數字不像常見的錯法，對照下面的步驟找找看哪裡算錯。</p>` : ""}
+<ol>${b.w.map(x => `<li>${mix(x)}</li>`).join("")}</ol>${it.p && H.step !== 5 ? `<p class="mute" style="margin-top:8px">這題會在第 5 段「錯題觀念複習」再帶你看一次。</p>` : ""}</div>
+<button id="hqNext" class="main" style="width:100%">${nextLab}</button>` : ""}</div>`;
+}
+function hQuiz(H, Q, lab) {
+  const N = Q.items.length, it = Q.items[Q.i], ok = Q.items.filter(x => x.p === 0).length;
+  const dots = N ? `<div class="dots" aria-hidden="true">${Q.items.map((x, j) => `<i class="${x.p === 0 ? "ok" : x.p !== undefined ? "no" : j === Q.i ? "now" : ""}"></i>`).join("")}</div>` : "";
+  if (!N) return `<div class="quiz"><p>${H.step === 1 ? "目前沒有要回收的錯題，直接進下一段。" : "已學章節還沒有題目。"}</p><button id="hNext" class="main" style="width:100%">下一段</button></div>`;
+  if (!it) return `<div class="quiz"><div class="qh"><span>${lab}完成</span></div>${dots}<p class="score">${ok} / ${N}</p>
+${ok < N ? `<p class="mute">答錯的 ${N - ok} 題會在第 5 段一起檢討。</p>` : `<p>全部答對。</p>`}<button id="hNext" class="main" style="width:100%;margin-top:12px">下一段：${HSTEP[H.step][0]}</button></div>`;
+  return dots + hItem(H, it, lab, Q.i, N, Q.i + 1 < N ? "下一題" : "看這段結果") + `<div class="row" style="margin-top:12px"><button id="hSkip">跳過這一段</button></div>`;
+}
+function hAnswer(p) {
+  const H = hToday(), it = hCur(H), g = B.GM[it.id], ok = p === 0, d = today();
+  it.p = p; B.record(S.st, it.id, ok, d, Date.now());
+  if (!ok) { S.cards[g.card] = { v: "r", t: Date.now() }; if (p > 0) { const why = B.build(it.id, it.s).o[p][2], t = S.tr[it.id] || (S.tr[it.id] = {}); t[why] = (t[why] || 0) + 1; } }
+  if (H.step !== 5) { const s = S.stat[g.ch] || (S.stat[g.ch] = { n: 0, ok: 0 }); s.n++; if (ok) s.ok++; }
+  save(); hView(); const nx = $("hqNext"); if (nx) nx.focus({ preventScroll: true });
+}
+function hCalc() {
+  const H = hToday(), it = hCur(H), b = B.build(it.id, it.s), a = $("hqA").value, e = $("hqE").value, x = readNum(a, e);
+  if (!isFinite(x)) { const m = $("hqMsg"); m.hidden = false; m.textContent = "看不懂這個數字。例：2.5，或在次方填 -4 表示 2.5×10⁻⁴；也可以直接打 2.5e-4。"; return; }
+  it.va = a.trim(); it.ve = e.trim(); hAnswer(judge(b, x));
+}
+/* 第 2 段：重點卡。熟的卡只看標題；其他的翻面後標記 */
+function hCards(H) {
+  const N = H.cards.length, c = B.CARDS.find(x => x.id === H.cards[H.ci]);
+  if (!c) { const r = Object.values(H.cres), k = v => r.filter(x => x === v).length;
+    return `<div class="quiz"><div class="qh"><span>重點卡翻完了</span></div><p class="score">${N} 張</p><p style="font-weight:700">熟 ${k("g")}・普通 ${k("y")}・不熟 ${k("r")}${N - r.length ? `・跳過 ${N - r.length}` : ""}</p>
+<button id="hNext" class="main" style="width:100%;margin-top:14px">下一段：${H.sun ? "每週模擬考" : "跨科混合題"}</button></div>`; }
+  const known = lv(c.id) === "g";
+  return `<div class="quiz fc"><div class="qh"><span>第 ${H.ci + 1} / ${N} 張</span>${lamp(c.id)}</div><div class="prog" aria-hidden="true"><i style="width:${H.ci / N * 100}%"></i></div>
+<span class="lamp">${esc(subOfCh(c.ch).name)}・${esc(CHN[c.ch])}</span><h2 class="fct">${mix(c.title)}</h2>
+${H.flip ? `<div class="f">${tex(c.tex, 1)}</div><ul>${c.pts.map(p => `<li>${mix(p)}</li>`).join("")}</ul><p style="font-weight:700;margin-bottom:8px">這張卡你熟嗎？</p>
+<div class="rate">${["r", "y", "g"].map(k => `<button class="${k}" data-hrate="${k}">${NAME[k]}</button>`).join("")}</div>`
+  : known ? `<p class="mute" style="margin-bottom:14px">這張你標過「熟」：心裡講一遍公式和陷阱，確定還記得就直接下一張。</p><div class="row"><button id="hKnow" class="main">還記得，下一張</button><button id="hFlip">翻面看看</button></div>`
+  : `<p class="mute" style="margin-bottom:14px">先在心裡講一遍：公式是什麼、什麼時候用、有什麼陷阱。</p><button id="hFlip" class="main" style="width:100%;min-height:56px">翻面</button>`}
+<div class="row" style="margin-top:12px"><button id="hCprev" ${H.ci ? "" : "disabled"}>上一張</button><button id="hSkip">跳過這一段</button></div></div>`;
+}
+/* 第 3 段（星期日）：每週模擬考 */
+function hSun(H) {
+  const E = hWeek();
+  return `<div class="quiz"><h2>今天星期日：考每週模擬考</h2>
+<p>${E && E.done ? `本週已經考完：${E.items.filter(x => x.p === 0).length} / ${E.items.length} 題答對。答錯的題目會放進第 5 段一起檢討。` : "今天的混合題換成本週模擬考。考完交卷後，回首頁點「今日一小時」就會接著做下一段。"}</p>
+<div class="row" style="margin-top:14px">${E && E.done ? `<button id="hNext" class="main">下一段：今日陷阱</button>` : `<button data-tool="exam" class="main">去考每週模擬考</button><button id="hSkip">今天先跳過</button>`}</div></div>`;
+}
+/* 第 4 段：最常踩的陷阱；還沒踩過陷阱時，挑今天題目的常見陷阱 */
+function hTrapsPick(H) {
+  const ids = new Set(hPool().map(g => g.id)), top = [];
+  Object.entries(S.tr).forEach(([id, o]) => { if (ids.has(id)) Object.entries(o).forEach(([w, n]) => top.push([id, w, n])); });
+  top.sort((a, b) => b[2] - a[2]);
+  const L = top.slice(0, 5), more = [...H.mix.items, ...H.rec.items].map(x => x.id).concat(hPool().map(g => g.id).sort(() => Math.random() - 0.5));
+  for (const id of more) { if (L.length >= 3) break; const w = trapsOfT(B.GM[id])[0]; if (w && !L.some(x => x[1] === w)) L.push([id, w, 0]); }
+  return L;
+}
+function hTraps(H) {
+  if (!H.traps) { H.traps = hTrapsPick(H); save(); }
+  return `<div class="quiz"><h2>今日陷阱</h2><p class="mute">每一條都是一種常見的錯誤想法。看一遍，想想自己下次怎麼避開。</p>
+<ol class="tops">${H.traps.map(([id, w, n]) => { const g = B.GM[id]; return `<li><div><b>${mix(w)}</b><span class="mute">${esc(g.name)}・${esc(CHN[g.ch])}・重點卡「${esc(cardOf(g).title)}」</span></div><span class="lamp ${n ? "r" : ""}">${n ? `踩過 ${n} 次` : "常見"}</span></li>`; }).join("")}</ol>
+<button id="hNext" class="main" style="width:100%;margin-top:14px">記住了，下一段：錯題觀念複習</button></div>`;
+}
+/* 第 5 段：今天每道錯題 → 錯因、正解步驟 → 重點卡 → 換數字再做一題 */
+function hRevPick(H) {
+  let all = [...H.rec.items, ...H.mix.items];
+  const E = hWeek(); if (H.sun && E && E.done) all = all.concat(E.items);
+  const seen = new Set();
+  return all.filter(x => x.p !== undefined && x.p !== 0 && !seen.has(x.id) && seen.add(x.id)).map(x => ({ id: x.id, s: x.s, p: x.p, va: x.va, ve: x.ve, re: null }));
+}
+function hRev(H) {
+  if (!H.rev) { H.rev = { i: 0, list: hRevPick(H) }; save(); }
+  const R = H.rev, N = R.list.length, x = R.list[R.i];
+  if (!N) return `<div class="quiz"><p>今天沒有答錯的題目，不用檢討 🎉</p><button id="hNext" class="main" style="width:100%">完成今天</button></div>`;
+  if (!x) return `<div class="quiz"><div class="qh"><span>錯題觀念複習完成</span></div><p class="score">${N} 題</p>
+<p>再做一題答對 ${R.list.filter(y => y.re && y.re.p === 0).length} / ${N}。這些觀念隔天再答對一次才會移出錯題。</p><button id="hNext" class="main" style="width:100%;margin-top:12px">完成今天</button></div>`;
+  if (x.re) return hItem(H, x.re, `錯題觀念複習・換數字再做`, R.i, N, R.i + 1 < N ? "下一個錯題" : "看結果");
+  const g = B.GM[x.id], b = B.build(x.id, x.s), c = cardOf(g), calc = x.va !== undefined;
+  return `<div class="quiz"><div class="qh"><span>錯題觀念複習</span><span>第 ${R.i + 1} / ${N} 題</span></div>
+<div class="tag"><span class="lamp">${esc(subOfCh(g.ch).name)}・${esc(CHN[g.ch])}</span><span class="lamp r">${esc(g.name)}</span></div>
+<h3>① 你錯在哪</h3><p class="tq">${mix(b.q)}</p>
+${calc ? `<p><b>你的答案：</b>${showNum(x)} ${mix(unitOf(b) || "")}</p>` : ""}${x.p > 0 ? `<p class="trap">${calc ? "你的數字剛好是這個常見錯誤" : "你選的"} ${mix(b.o[x.p][0])}：${mix(b.o[x.p][2])}</p>` : `<p class="trap">${x.p < 0 ? "你的數字不像常見的錯法，對照下面的步驟找找看哪裡算錯。" : "這題沒有作答。"}</p>`}
+<p style="margin:8px 0"><b>正確答案：</b>${mix(b.o[0][0])}</p><ol>${b.w.map(s => `<li>${mix(s)}</li>`).join("")}</ol>
+<h3>② 背後的觀念：${mix(c.title)}</h3>${c.tex ? `<div class="f">${tex(c.tex, 1)}</div><ul>${c.pts.map(p => `<li>${mix(p)}</li>`).join("")}</ul>` : ""}
+<h3>③ 換數字再做一題</h3><p class="mute">確認真的懂了。這次答對算第一次，隔天再答對一次才會移出錯題。</p>
+<div class="row" style="margin-top:10px"><button id="hRe" class="main">再做一題</button><button id="hRevSkip">這題先跳過</button></div></div>`;
+}
+function hDone(H) {
+  if (!H.fin) { H.fin = true; const r = [...H.rec.items, ...H.mix.items].filter(x => x.p !== undefined);
+    S.hourH = (S.hourH || []).filter(x => x.d !== H.d).concat({ d: H.d, n: r.filter(x => x.p === 0).length, of: r.length, sec: Math.round(H.sec) }).slice(-90); save(); }
+  const all = [...H.rec.items, ...H.mix.items], ok = all.filter(x => x.p === 0).length, bad = H.rev ? H.rev.list : [];
+  return `<div class="quiz"><div class="qh"><span>今日一小時完成</span><span>用時 ${clock(H.sec)}</span></div>
+<p class="score">${ok} / ${all.length}</p><p style="font-weight:700">錯題回收 ${H.rec.items.filter(x => x.p === 0).length} / ${H.rec.items.length}・${H.sun ? "今天考模擬考" : `混合題 ${H.mix.items.filter(x => x.p === 0).length} / ${H.mix.items.length}`}・重點卡 ${Object.keys(H.cres).length} 張</p>
+${bad.length ? `<p style="margin-top:12px">今天新加入的錯題（明天會在第 1 段回收）：</p><ul class="wrong">${bad.map(x => { const g = B.GM[x.id]; return `<li>${esc(g.name)} <span class="mute">（${esc(CHN[g.ch])}）</span></li>`; }).join("")}</ul>` : `<p>今天沒有錯題。</p>`}
+<button id="tool-home" class="main" style="width:100%;margin-top:14px">回首頁</button></div>`;
+}
+function hHist() {
+  const h = (S.hourH || []).slice(-14);
+  return `<h2 style="margin-top:36px">最近完成的紀錄</h2>${h.length ? `<p class="mute">最近 ${h.length} 次，平均用時 ${clock(h.reduce((a, x) => a + x.sec, 0) / h.length)}、答對 ${Math.round(h.reduce((a, x) => a + (x.of ? x.n / x.of : 0), 0) / h.length * 100)}%（長條上的數字是分鐘）。</p>
+<div class="days">${h.map(x => `<div><span>${Math.round(x.sec / 60)}</span><i style="height:${Math.min(x.sec / 4800, 1) * 85}%"></i></div>`).join("")}</div>
+<div class="dl">${h.map(x => `<span>${md(x.d)}</span>`).join("")}</div>` : `<p class="mute">做完第一次後，每天的用時和答對率會記在這裡。</p>`}`;
+}
+function hNext() {
+  const H = hToday(); H.step++; H.flip = false;
+  save(); hView(); window.scrollTo(0, 0);
+}
+function hClick(b) {
+  const d = b.dataset, H = hToday();
+  if (b.id === "hStart") { hNew(); hView(); window.scrollTo(0, 0); }
+  else if (d.hlearn) { S.learned[d.hlearn] = !isLearned(d.hlearn); save(); hView(); }
+  else if (!H) return false;
+  else if (d.hp !== undefined) hAnswer(+d.hp);
+  else if (b.id === "hqGo") hCalc();
+  else if (b.id === "hqNext") { if (H.step === 5) H.rev.i++; else (H.step === 1 ? H.rec : H.mix).i++; save(); hView(); $("tBody").scrollIntoView({ block: "nearest" }); }
+  else if (b.id === "hNext" || b.id === "hSkip") hNext();
+  else if (b.id === "hFlip") { H.flip = true; save(); hView(); }
+  else if (b.id === "hKnow") { const id = H.cards[H.ci]; S.cards[id] = { v: "g", t: Date.now() }; H.cres[id] = "g"; H.ci++; save(); hView(); }
+  else if (d.hrate) { const id = H.cards[H.ci]; S.cards[id] = { v: d.hrate, t: Date.now() }; H.cres[id] = d.hrate; H.ci++; H.flip = false; save(); hView(); }
+  else if (b.id === "hCprev") { H.ci--; H.flip = false; save(); hView(); }
+  else if (b.id === "hRe") { const x = H.rev.list[H.rev.i]; x.re = { id: x.id, s: rnd() }; save(); hView(); }
+  else if (b.id === "hRevSkip") { H.rev.i++; save(); hView(); }
+  else return false;
+  return true;
+}
+setInterval(() => { const c = $("hclock"), H = hToday(); if (c && H && H.step <= 5) c.textContent = clock(H.sec + Math.min(Date.now() - H.last, 3e5) / 1000); }, 1000);
+
 function toolClick(b) {
   const d = b.dataset, E = curE(), F = S.flash;
+  if (V.tool === "hour" && hClick(b)) return true;
   if (b.id === "exStart") exStart();
   else if (d.exsub) { S.exOff[d.exsub] = !S.exOff[d.exsub]; save(); exView(); }
   else if (d.exn) { S.exN = +d.exn; save(); exView(); }
@@ -585,6 +763,7 @@ document.body.addEventListener("input", e => {
 document.body.addEventListener("keydown", e => {
   if (e.key !== "Enter" || e.isComposing) return;
   if (e.target.id === "cqA" || e.target.id === "cqE") { e.preventDefault(); calcGo(); }
+  else if (e.target.id === "hqA" || e.target.id === "hqE") { e.preventDefault(); hCalc(); }
   else if (e.target.id === "xqA" || e.target.id === "xqE") { e.preventDefault(); const n = $("exNext"); if (n && !n.disabled) n.click(); }
 });
 window.addEventListener("hashchange", route);

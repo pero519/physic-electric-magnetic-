@@ -78,6 +78,11 @@ button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg);bord
 .chs{margin-top:12px}
 .note{color:var(--mute);font-size:14px;max-width:46em}
 button:disabled{opacity:.4;cursor:default}
+.hourbox{margin:22px 0 4px}.hourb{width:100%}.hourb b{font-size:32px}
+.hsteps{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:0 0 16px}.hsteps span{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:8px 4px;border:2px solid var(--line);border-radius:10px;font-size:13px;font-weight:700;line-height:1.3;opacity:.55}
+.hsteps span b{font-size:18px}.hsteps span small{font-weight:400;font-size:11px}.hsteps .now{opacity:1;background:light-dark(var(--c),var(--cd))}.hsteps .done{opacity:.85;border-style:dashed}
+.hplan{margin:8px 0 18px;padding-inline-start:1.4em}.hplan li{margin-bottom:10px}.hplan li b{display:block}.hplan li small{display:block;color:var(--mute)}
+.hch{flex-wrap:wrap;gap:8px}.hch .row{gap:6px}
 .tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:20px;margin:14px 0 28px}
 .tool{display:flex;flex-direction:column;align-items:stretch;text-align:start;gap:8px;padding:18px 20px;border-radius:16px;background:light-dark(var(--c),var(--cd));box-shadow:6px 6px 0 var(--line);font-weight:500;transition:transform .12s,box-shadow .12s}
 .tool:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}.tool:active{transform:translate(3px,3px);box-shadow:3px 3px 0 var(--line)}
@@ -121,10 +126,10 @@ textarea{resize:vertical}
 </head>
 <body>
 <div id="home" class="home">
-<header class="band"><div class="in"><h1>物理複習筆記本</h1><p class="lead">《大學物理學精要》講義・平日各筆記本每天 8 題，每週一次全科模擬考</p><p class="cdn" id="cdn"></p></div></header>
-<main class="band" style="padding-top:0"><div class="in"><div class="books" id="books"></div>
+<header class="band"><div class="in"><h1>物理複習筆記本</h1><p class="lead">《大學物理學精要》講義・每天「今日一小時」跑完已讀的全部觀念，每週一次全科模擬考</p><p class="cdn" id="cdn"></p></div></header>
+<main class="band" style="padding-top:0"><div class="in"><div id="hourBox" class="hourbox"></div><div class="books" id="books"></div>
 <h2>全科複習</h2><div class="tools" id="tools"></div>
-<p class="note">點一本筆記本進去，可以做每日 8 題、看各單元常見陷阱和重點卡；「全科複習」可以考每週模擬考、快速翻完所有重點卡，「轉學考目標」可以查台成清交電資學院的考古題和錄取率。作答紀錄只存在這台裝置的瀏覽器裡。<br><span style="opacity:.6">版本 v13（2026/12，電磁學新增 Ch20 交流電路）</span></p></div></main>
+<p class="note">點一本筆記本進去，可以做每日 8 題、看各單元常見陷阱和重點卡；「全科複習」可以考每週模擬考、快速翻完所有重點卡，「轉學考目標」可以查台成清交電資學院的考古題和錄取率。作答紀錄只存在這台裝置的瀏覽器裡。<br><span style="opacity:.6">版本 v14（2026/12，新增「今日一小時」：錯題回收、重點卡、跨科混合題、今日陷阱、錯題觀念複習）</span></p></div></main>
 </div>
 <div id="nb" hidden>
 <header class="band hero"><div class="in">
