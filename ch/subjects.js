@@ -11,3 +11,5 @@ BANK.subject({ id: "me", name: "力學", c: "#8fd14f", cd: "#1f3a0c", cover: Str
   plan: [["c4", "Ch4 牛頓運動定律"], ["c5", "Ch5 功與能"], ["c6", "Ch6 衝量與動量"]] });
 BANK.subject({ id: "og", name: "振盪、重力學、流體力學", c: "#6fa8ff", cd: "#13284a", cover: String.raw`\omega=\sqrt{\dfrac km}`,
   plan: [["c8", "Ch8 振盪"], ["c9", "Ch9 重力"], ["c10", "Ch10 流體力學"]] });
+BANK.subject({ id: "wo", name: "波動光學", c: "#c58cff", cd: "#2e1a4a", cover: String.raw`d\sin\theta=m\lambda`,
+  plan: [["c11", "Ch11 波動"], ["c21", "Ch21 電磁波與物質之磁性"], ["c22", "Ch22 幾何光學"], ["c23", "Ch23 波動光學"]] });
