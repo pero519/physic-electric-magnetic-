@@ -7,3 +7,5 @@ BANK.subject({ id: "rb", name: "剛體動力學", c: "#ff8a65", cd: "#4a1f12", c
   plan: [["c7", "Ch7 剛體動力學"]] });
 BANK.subject({ id: "th", name: "熱力學", c: "#ff7a7a", cd: "#4a1616", cover: String.raw`\Delta U=Q-W`,
   plan: [["c12", "Ch12 溫度與熱量"], ["c13", "Ch13 熱力學第一定律"], ["c14", "Ch14 熵與熱力學第二定律"]] });
+BANK.subject({ id: "me", name: "力學", c: "#8fd14f", cd: "#1f3a0c", cover: String.raw`\Sigma\vec F=m\vec a`,
+  plan: [["c4", "Ch4 牛頓運動定律"], ["c5", "Ch5 功與能"], ["c6", "Ch6 衝量與動量"]] });
