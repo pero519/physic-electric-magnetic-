@@ -65,15 +65,19 @@ function build(id, seed) {
 }
 
 /* 選今天的題目
-   pool：已學章節的模板；st：{模板id:{need,t}}；最多 4 題給錯題，其餘先出最久沒考的，並分散章節 */
-function pick(pool, st, date, n = 8) {
+   pool：已學章節的模板；st：{模板id:{need,t}}；最多 4 題給錯題，其餘先出最久沒考的，並分散章節
+   w（選填）：{章節id:權重}，有給就照權重分配各章題數（今日一小時照歷屆出題比例），沒給就平均分散 */
+function pick(pool, st, date, n = 8, w = null) {
   const f = rng(hash(date)), info = pool.map(g => ({ g, need: (st[g.id] || {}).need || 0, t: (st[g.id] || {}).t || 0, x: f() }));
-  const per = {}, out = [];
+  const per = {}, out = [], off = {};
+  if (w) info.forEach(o => { if (!(o.g.ch in off)) off[o.g.ch] = f(); });
+  /* 有權重時：(已出題數 + 每章一個隨機偏移) ÷ 權重，越小越先出；偏移讓小章節偶爾也輪得到 */
+  const key = ch => w ? ((per[ch] || 0) + off[ch]) / (w[ch] || 1e-9) : per[ch] || 0;
   const take = (list, max) => {
     while (out.length < n && max-- > 0) {
       const c = list.filter(o => !out.includes(o));
       if (!c.length) return;
-      c.sort((a, b) => (per[a.g.ch] || 0) - (per[b.g.ch] || 0) || a.t - b.t || a.x - b.x);
+      c.sort((a, b) => key(a.g.ch) - key(b.g.ch) || a.t - b.t || a.x - b.x);
       out.push(c[0]); per[c[0].g.ch] = (per[c[0].g.ch] || 0) + 1;
     }
   };

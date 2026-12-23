@@ -513,11 +513,14 @@ const hChs = () => B.SUBJ.flatMap(learnedOf);
 const hPool = () => { const c = hChs(); return B.G.filter(g => c.includes(g.ch)); };
 const hCardsOf = () => { const c = hChs(); return B.CARDS.filter(x => c.includes(x.ch)).sort((a, b) => c.indexOf(a.ch) - c.indexOf(b.ch)); };
 const hToday = () => S.hour && S.hour.d === today() && [...S.hour.rec.items, ...S.hour.mix.items].every(x => B.GM[x.id]) ? S.hour : null;
+/* 歷屆出題比例：各章在台聯、台綜歷屆出現的題數；太少的章節給個下限，偶爾還是會出 */
+const pastN = ch => B.PAST && B.PAST.n[ch] ? B.PAST.n[ch][0] + B.PAST.n[ch][1] : 0;
+const hW = () => { const c = hChs(), avg = c.reduce((a, ch) => a + pastN(ch), 0) / (c.length || 1); return Object.fromEntries(c.map(ch => [ch, Math.max(pastN(ch), 0.3 * avg, 1)])); };
 const hWeek = () => S.exam && S.exam.w === weekOf(today()) ? S.exam : null;
 function hNew() {
   const d = today(), pool = hPool(), st = id => S.st[id] || {};
   const rec = pool.filter(g => (st(g.id).need || 0) > 0).sort((a, b) => (st(a.id).t || 0) - (st(b.id).t || 0)).slice(0, 4).map(g => ({ id: g.id, s: rnd(), weak: true }));
-  const sun = isSun(d), mixI = sun ? [] : B.pick(pool.filter(g => !rec.some(x => x.id === g.id)), S.st, d + "hour", HN);
+  const sun = isSun(d), mixI = sun ? [] : B.pick(pool.filter(g => !rec.some(x => x.id === g.id)), S.st, d + "hour", HN, hW());
   S.hour = { d, sun, step: 1, sec: 0, last: Date.now(), rec: { i: 0, items: rec }, mix: { i: 0, items: mixI }, cards: hCardsOf().map(c => c.id), ci: 0, flip: false, cres: {}, traps: null, rev: null, fin: false };
   save();
 }
@@ -537,18 +540,26 @@ function hIntro() {
   const chs = hChs(), pool = hPool(), nc = hCardsOf().length, nw = pool.filter(g => ((S.st[g.id] || {}).need || 0) > 0).length, sun = isSun(today());
   $("tSub").textContent = "今天還沒開始";
   $("tBody").innerHTML = `<div class="quiz"><h2>今天的流程</h2>
-<ol class="hplan">${HSTEP.map(([n, m], k) => `<li><b>${n}</b><span class="mute">${[`以前答錯的觀念換數字重做（最多 4 題，目前有 ${nw} 個錯題）`, `已學章節的 ${nc} 張重點卡全部翻一輪，熟的卡一秒翻過`, sun ? "星期日：改考每週模擬考" : `${HN} 題，從 ${chs.length} 章裡挑最久沒考的觀念`, "你最近最常踩的 3–5 個陷阱", "今天每道錯題：看錯因 → 重點卡 → 換數字再做一題"][k]}</span><small>${k === 2 && sun ? "" : `約 ${m} 分`}</small></li>`).join("")}</ol>
+<ol class="hplan">${HSTEP.map(([n, m], k) => `<li><b>${n}</b><span class="mute">${[`以前答錯的觀念換數字重做（最多 4 題，目前有 ${nw} 個錯題）`, `已學章節的 ${nc} 張重點卡全部翻一輪，熟的卡一秒翻過`, sun ? "星期日：改考每週模擬考" : `${HN} 題，照台聯、台綜歷屆的出題比例分配到 ${chs.length} 章，各章先出最久沒考的觀念`, "你最近最常踩的 3–5 個陷阱", "今天每道錯題：看錯因 → 重點卡 → 換數字再做一題"][k]}</span><small>${k === 2 && sun ? "" : `約 ${m} 分`}</small></li>`).join("")}</ol>
 <h3>範圍：只出「已學完」的章節</h3><p class="mute">讀完一章就打開，隔天開始加進來（今天開始後範圍就固定了）。</p>
 <div class="chs">${B.SUBJ.map(s => `<div class="ch hch"><div><b>${esc(s.name)}</b></div><div class="row">${s.plan.filter(p => CHN[p[0]]).map(([id, nm]) => `<button data-hlearn="${id}" aria-pressed="${isLearned(id)}">${esc(nm.split(" ")[0])}${isLearned(id) ? " 已讀" : " 未讀"}</button>`).join("")}</div></div>`).join("")}</div>
+${hPast()}
 <h3>作答方式</h3>${modeRow()}
 <button id="hStart" class="main" style="width:100%;margin-top:18px" ${pool.length ? "" : "disabled"}>開始今日一小時</button></div>`;
   $("tMore").innerHTML = hHist();
+}
+/* 歷屆出題比例：所有章節依題數排序，未讀的變淡 */
+function hPast() {
+  if (!B.PAST) return "";
+  const all = B.CH.map(c => c.id).filter(id => pastN(id)).sort((a, b) => pastN(b) - pastN(a)), tot = all.reduce((a, id) => a + pastN(id), 0), top = pastN(all[0]);
+  return `<h3>歷屆出題比例</h3><p class="mute">${esc(B.PAST.src)}。混合題照這個比例出，常考的章節每天都會遇到。</p>
+<div class="hpast">${all.map(id => `<div class="${isLearned(id) ? "" : "off"}"><span>${esc(CHN[id])}${isLearned(id) ? "" : "（未讀）"}</span><span class="acc"><span><i style="width:${pastN(id) / top * 100}%"></i></span></span><b>${pastN(id)} 題・${Math.round(pastN(id) / tot * 100)}%</b></div>`).join("")}</div>`;
 }
 /* 題目（第 1、3 段，以及第 5 段的再做一題） */
 function hItem(H, it, lab, nI, nN, nextLab) {
   const g = B.GM[it.id], b = B.build(it.id, it.s), ans = it.p !== undefined, u = unitOf(b), calc = ans ? it.va !== undefined : S.calc && u !== null;
   return `<div class="quiz"><div class="qh"><span>${lab}</span><span>${nN ? `第 ${nI + 1} / ${nN} 題` : ""}</span></div>
-<div class="tag"><span class="lamp">${esc(subOfCh(g.ch).name)}・${esc(CHN[g.ch])}</span>${it.weak ? `<span class="lamp r">之前錯過</span>` : ""}</div>
+<div class="tag"><span class="lamp">${esc(subOfCh(g.ch).name)}・${esc(CHN[g.ch])}</span>${pastN(g.ch) ? `<span class="lamp">歷屆 ${pastN(g.ch)} 題</span>` : ""}${it.weak ? `<span class="lamp r">之前錯過</span>` : ""}</div>
 ${ans ? "" : modeRow()}<p class="tq">${mix(b.q)}</p>
 ${calc ? (ans ? `<div class="cres ${it.p === 0 ? "ok" : "no"}"><span>你的答案：${showNum(it)} ${u ? mix(u) : ""}</span><b>${it.p === 0 ? "正確" : "不對"}</b></div><p style="margin:10px 0 0"><b>正確答案：</b>${mix(b.o[0][0])}</p>`
     : calcBox(u, it, "hq") + `<p id="hqMsg" class="trap" hidden></p><button id="hqGo" class="main" style="width:100%;margin-top:12px">送出答案</button>`)
