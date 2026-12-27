@@ -11,11 +11,13 @@ const B = global.BANK = require("./core.js");
 const files = [...fs.readFileSync(path.join(__dirname, "index.html"), "utf8").matchAll(/src="(ch\/[\w-]+\.js)"/g)].map(m => m[1]);
 files.forEach(f => require("./" + f));
 const N = +process.argv[2] || 500;
-let fail = 0, warn = [], calcN = 0;
+let fail = 0, warn = [], calcN = 0, hourMsg = "";
 const err = (id, s, m) => { if (fail++ < 40) console.log(`✗ ${id} ${s}: ${m}`); };
 
 /* A */
-const bad = /NaN|undefined|Infinity|null|\+-|--|-0(?![.\d])|\d\.\d{5,}|\$\$|(?<![\\\w])(mathrm|dfrac|tfrac|times|sqrt|frac)\b/;
+const bad0 = /NaN|undefined|Infinity|null|\+-|--|-0(?![.\d])|\d\.\d{5,}|\$\$/, texw = /(?<![\\\w])(mathrm|dfrac|tfrac|times|sqrt|frac)\b/;
+/* 漏了反斜線的 LaTeX 指令只在 $…$ 裡檢查（英文題目會用到 times 這個字） */
+const bad = { test: s => bad0.test(s) || s.split("$").some((x, i) => i % 2 === 1 && texw.test(x)) };
 const texErr = s => { const parts = s.split("$"); if (parts.length % 2 === 0) return "錢字號沒有成對"; for (let i = 1; i < parts.length; i += 2) { try { katex.renderToString(parts[i], { throwOnError: true, strict: "error" }); } catch (e) { return e.message; } } return ""; };
 const ids = new Set(), rows = [];
 B.CARDS.forEach(c => { [c.title, ...c.pts].forEach(t => { const e = texErr(t); if (e) err(c.id, "卡片", e); }); try { katex.renderToString(c.tex, { throwOnError: true, displayMode: true }); } catch (e) { err(c.id, "卡片公式", e.message); } });
@@ -40,11 +42,12 @@ for (const g of B.G) {
     }
   }
   rows.push([g.ch, g.id, seen.size, retry]);
-  if (seen.size < 10) warn.push(`${g.id} 只有 ${seen.size} 種不同題目，容易背答案`);
+  /* 仿歷屆的觀念題（英文、固定情境）情境本來就少，不警告 */
+  if (seen.size < (g.en ? 3 : 10)) warn.push(`${g.id} 只有 ${seen.size} 種不同題目，容易背答案`);
 }
 
 /* B、C */
-const learned = new Set(B.CH.filter(c => c.learned).map(c => c.id)), pool = B.G.filter(g => learned.has(g.ch));
+const learned = new Set(B.CH.filter(c => c.learned).map(c => c.id)), pool = B.G.filter(g => !g.en && learned.has(g.ch));
 const st = {}; let day = new Date(2027, 0, 1), maxWeak = 0;
 for (let d = 0; d < 120; d++, day.setDate(day.getDate() + 1)) {
   const ds = day.toISOString().slice(0, 10), items = B.pick(pool, st, ds);
@@ -95,11 +98,28 @@ warn.forEach(w => console.log("⚠ " + w));
   for (let w = 0; w < 30; w++) for (const per of [2, 3, 5]) {
     const key = "2027-01-" + w, ex = B.exam(chs, st, key, per), ex2 = B.exam(chs, st, key, per);
     if (JSON.stringify(ex) !== JSON.stringify(ex2)) err("exam", key, "同一週出的題目不固定");
-    chs.forEach(ch => { const got = ex.filter(x => x.ch === ch), n = B.G.filter(g => g.ch === ch).length;
+    chs.forEach(ch => { const got = ex.filter(x => x.ch === ch), n = B.G.filter(g => g.ch === ch && !g.en).length;
       if (got.length !== Math.min(per, n)) err("exam", key, `${ch} 出了 ${got.length} 題，應該是 ${Math.min(per, n)}`);
       if (new Set(got.map(x => x.id)).size !== got.length) err("exam", key, ch + " 題目重複");
-      if (got.some(x => B.GM[x.id].ch !== ch)) err("exam", key, ch + " 混到別章的題目"); });
+      if (got.some(x => B.GM[x.id].ch !== ch)) err("exam", key, ch + " 混到別章的題目");
+      if (got.some(x => B.GM[x.id].en)) err("exam", key, ch + " 混到仿歷屆英文題"); });
     ex.forEach((x, i) => { B.build(x.id, x.s); if (i % 3 === 0) B.record(st, x.id, i % 2 === 0, key, w); });
   } }
-console.log(`\n${B.SUBJ.length} 本筆記本、${B.CH.length} 章、${B.G.length} 個模板，各跑 ${N} 組；選題模擬 120 天、模擬考 30 週（單日錯題最多 ${maxWeak} 題）：${fail ? fail + " 個錯誤" : "全部通過"}（可用計算題作答的題目 ${calcN} 組）`);
+/* F. 今日一小時的仿歷屆題：每個觀念都對得上歷屆統計、五個選項，出題次數跟歷屆次數同方向 */
+{ const P = B.G.filter(g => g.en), K = B.PAST.k;
+  P.forEach(g => { if (!K[g.pt]) err(g.id, "-", `觀念 ${g.pt} 不在歷屆統計 PAST.k`); else if (K[g.pt][0] < 2) err(g.id, "-", `觀念 ${g.pt} 歷屆只考過 ${K[g.pt][0]} 次，應放每日 8 題`);
+    if (B.build(g.id, 7).o.length !== 5) err(g.id, "-", "仿歷屆題要 5 個選項"); });
+  Object.entries(K).forEach(([pt, [n]]) => { if (n >= 2 && !P.some(g => g.pt === pt)) err("PAST.k", pt, `考過 ${n} 次但沒有仿歷屆模板`); });
+  const w = Object.fromEntries(P.map(g => [g.pt, K[g.pt] ? K[g.pt][0] : 1])), cnt = {}, st = {};
+  let day = new Date(2027, 0, 1);
+  for (let d = 0; d < 200; d++, day.setDate(day.getDate() + 1)) {
+    const ds = day.toISOString().slice(0, 10), it = B.pick(P, st, ds + "hour", 18, w);
+    if (it.length !== 18 || new Set(it.map(x => x.id)).size !== 18) err("一小時", ds, "題數不對或有重複");
+    it.forEach(x => { const pt = B.GM[x.id].pt; cnt[pt] = (cnt[pt] || 0) + 1; B.record(st, x.id, Math.random() < 0.75, ds, d); });
+  }
+  const hi = P.filter(g => w[g.pt] >= 15).map(g => cnt[g.pt] || 0), lo = P.filter(g => w[g.pt] <= 3).map(g => cnt[g.pt] || 0), avg = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+  if (!(avg(hi) > 2.5 * avg(lo))) err("一小時", "-", `常考觀念平均 ${avg(hi).toFixed(1)} 次，冷門觀念 ${avg(lo).toFixed(1)} 次，比例不夠懸殊`);
+  if (P.some(g => !cnt[g.pt])) err("一小時", "-", "200 天內有觀念一次都沒出：" + P.filter(g => !cnt[g.pt]).map(g => g.pt).join(","));
+  hourMsg = `；仿歷屆 ${P.length} 題，200 天內常考觀念平均出 ${avg(hi).toFixed(0)} 次、冷門 ${avg(lo).toFixed(0)} 次`; }
+console.log(`\n${B.SUBJ.length} 本筆記本、${B.CH.length} 章、${B.G.length} 個模板，各跑 ${N} 組；選題模擬 120 天、模擬考 30 週（單日錯題最多 ${maxWeak} 題）：${fail ? fail + " 個錯誤" : "全部通過"}（可用計算題作答的題目 ${calcN} 組${hourMsg}）`);
 process.exit(fail ? 1 : 0);

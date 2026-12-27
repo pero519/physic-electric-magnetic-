@@ -40,7 +40,7 @@ function more(ch, ts) { ts.forEach(t => { t.ch = ch; G.push(t); GM[t.id] = t; })
 const rng = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const hash = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return h >>> 0; };
 
-/* 四個選項：文字不同，數值相差超過 1% */
+/* 選項（4 個，仿歷屆題 5 個）：文字不同，數值相差超過 1% */
 function distinct(o) {
   for (let i = 0; i < o.length; i++) for (let j = i + 1; j < o.length; j++) {
     if (o[i][0] === o[j][0]) return false;
@@ -55,10 +55,10 @@ function build(id, seed) {
   const g = GM[id];
   for (let t = 0; t < 40; t++) {
     const f = rng(seed + t * 7919), k = (a, b) => a + Math.floor(f() * (b - a + 1));
-    const r = g.gen(k, arr => arr[k(0, arr.length - 1)]);
-    if (r.o.length !== 4 || !distinct(r.o)) continue;
-    const ix = [0, 1, 2, 3];
-    for (let i = 3; i; i--) { const j = k(0, i); [ix[i], ix[j]] = [ix[j], ix[i]]; }
+    const r = g.gen(k, arr => arr[k(0, arr.length - 1)]), n = g.n || 4;
+    if (!r.o || r.o.length !== n || !distinct(r.o)) continue;
+    const ix = [...Array(n).keys()];
+    for (let i = n - 1; i; i--) { const j = k(0, i); [ix[i], ix[j]] = [ix[j], ix[i]]; }
     return Object.assign(r, { ix, tries: t });
   }
   throw new Error("cannot build " + id);
@@ -70,15 +70,17 @@ function build(id, seed) {
 function pick(pool, st, date, n = 8, w = null) {
   const f = rng(hash(date)), info = pool.map(g => ({ g, need: (st[g.id] || {}).need || 0, t: (st[g.id] || {}).t || 0, x: f() }));
   const per = {}, out = [], off = {};
-  if (w) info.forEach(o => { if (!(o.g.ch in off)) off[o.g.ch] = f(); });
-  /* 有權重時：(已出題數 + 每章一個隨機偏移) ÷ 權重，越小越先出；偏移讓小章節偶爾也輪得到 */
-  const key = ch => w ? ((per[ch] || 0) + off[ch]) / (w[ch] || 1e-9) : per[ch] || 0;
+  /* 分組：權重表裡有這個觀念（g.pt）就按觀念分，否則按章分 */
+  const gk = g => w && g.pt && g.pt in w ? g.pt : g.ch;
+  if (w) info.forEach(o => { const k = gk(o.g); if (!(k in off)) off[k] = f(); });
+  /* 有權重時：(已出題數 + 每組一個隨機偏移) ÷ 權重，越小越先出；偏移讓小的組偶爾也輪得到 */
+  const key = g => { const k = gk(g); return w ? ((per[k] || 0) + off[k]) / (w[k] || 1e-9) : per[k] || 0; };
   const take = (list, max) => {
     while (out.length < n && max-- > 0) {
       const c = list.filter(o => !out.includes(o));
       if (!c.length) return;
-      c.sort((a, b) => key(a.g.ch) - key(b.g.ch) || a.t - b.t || a.x - b.x);
-      out.push(c[0]); per[c[0].g.ch] = (per[c[0].g.ch] || 0) + 1;
+      c.sort((a, b) => key(a.g) - key(b.g) || a.t - b.t || a.x - b.x);
+      out.push(c[0]); const k = gk(c[0].g); per[k] = (per[k] || 0) + 1;
     }
   };
   take(info.filter(o => o.need > 0), 4);
@@ -88,9 +90,9 @@ function pick(pool, st, date, n = 8, w = null) {
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(f() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out.map(o => ({ id: o.g.id, s: Math.floor(f() * 2 ** 31), weak: o.need > 0 }));
 }
-/* 模擬考：chs 依順序的章節 id，每章各出 per 題（錯題優先、其次最久沒考）；同一個 key（週）結果固定 */
+/* 模擬考：chs 依順序的章節 id，每章各出 per 題（只用原本的中文題，仿歷屆英文題留給今日一小時）（錯題優先、其次最久沒考）；同一個 key（週）結果固定 */
 function exam(chs, st, key, per) {
-  return chs.flatMap(ch => pick(G.filter(g => g.ch === ch), st, key + ch, per).map(x => ({ id: x.id, s: x.s, ch })));
+  return chs.flatMap(ch => pick(G.filter(g => g.ch === ch && !g.en), st, key + ch, per).map(x => ({ id: x.id, s: x.s, ch })));
 }
 /* ===== 計算題模式 ===== */
 /* 可以輸入數字作答的題目：正解是數字，選項文字是「數字＋單位」；回傳單位（KaTeX 字串，可能是空的），不行就回傳 null */
